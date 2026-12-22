@@ -27,6 +27,24 @@ async function requireAdmin(db, uid) {
   return uid;
 }
 
+/**
+ * Lecture du module commercial : un administrateur, ou un partenaire (compte
+ * de suivi en lecture seule, voir sales_partners.js). Renvoie {uid, role}.
+ */
+async function requireAdminOrPartner(db, uid) {
+  if (!uid) throw new AcquisitionError("unauthenticated", "Connexion requise.");
+  const caller = await db.doc(`User/${uid}`).get();
+  const role = caller.exists ? caller.get("role") : null;
+  if (role !== "Admin" && role !== "Partner") {
+    throw new AcquisitionError("permission-denied",
+        "Cet espace est réservé aux administrateurs et aux partenaires.");
+  }
+  if (caller.get("account_status") === "suspended") {
+    throw new AcquisitionError("permission-denied", "Compte suspendu.");
+  }
+  return {uid, role};
+}
+
 function phoneOf(raw) {
   const phone = normalizePhone(raw);
   if (!phone) {
@@ -252,5 +270,5 @@ async function setSalesAgentStatus({db, auth, uid, data}) {
   return {ok: true};
 }
 
-module.exports = {requireAdmin, createSalesAgent, updateSalesAgent,
+module.exports = {requireAdmin, requireAdminOrPartner, createSalesAgent, updateSalesAgent,
   setSalesAgentStatus, payoutMethodOf};

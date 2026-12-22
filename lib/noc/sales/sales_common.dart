@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 
 import '/noc/ui/admin_kit.dart' show AdminColors;
 
+import '/auth/firebase_auth/auth_util.dart' show currentUserDocument;
 import '/backend/server_payment.dart';
+import '/flutter_flow/flutter_flow_util.dart' show valueOrDefault;
 
 /// Éléments communs de l'interface admin du module commercial : appels au
 /// serveur, libellés, dates (heure de Brazzaville) et composants visuels.
@@ -23,7 +25,12 @@ Color get kSalesSurface => AdminColors.page;
 Future<Map<String, dynamic>> Function(String function, Map<String, dynamic> data)?
     salesBackendOverride;
 
-/// Lecture (fonction kitungaSalesAdminQuery, réservée à l'admin).
+/// Compte « Partenaire » : suivi en lecture seule, aucune action possible
+/// (le serveur refuse de toute façon ; l'interface masque les boutons).
+bool get salesReadOnly =>
+    valueOrDefault(currentUserDocument?.role, '') == 'Partner';
+
+/// Lecture (fonction kitungaSalesAdminQuery : admin et partenaires).
 Future<Map<String, dynamic>> salesQuery(String view,
         [Map<String, dynamic> extra = const {}]) =>
     salesCall('kitungaSalesAdminQuery', {'view': view, ...extra});
@@ -163,6 +170,7 @@ const kOfferedPlans = ['quarterly', 'semester', 'annual'];
 
 String payoutMethodLabel(Map? m) {
   if (m == null) return 'Aucun moyen de paiement';
+  if (m['type'] == 'hidden') return 'Coordonnées de paiement masquées';
   if (m['type'] == 'mobile_money') {
     return '${m['operator'] ?? 'MoMo'} Money · ${m['phone'] ?? ''}';
   }

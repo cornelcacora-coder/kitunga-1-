@@ -7,6 +7,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
+import '/noc/sales/sales_admin_widget.dart' show SalesAdminWidget;
 
 /// Page de connexion du centre d'administration (adresse /admin).
 class AdminLoginWidget extends StatefulWidget {
@@ -69,6 +70,13 @@ class _AdminLoginWidgetState extends State<AdminLoginWidget> {
         if (mounted) {
           context.goNamedAuth(
               AdminDashboardWidget.routeName, context.mounted);
+        }
+        return;
+      }
+      // Partenaire : suivi en lecture seule du module commercial.
+      if (role == 'Partner') {
+        if (mounted) {
+          context.goNamedAuth(SalesAdminWidget.routeName, context.mounted);
         }
         return;
       }

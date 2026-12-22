@@ -13,6 +13,7 @@ const {subscriptionActive} = require("./subscriptions");
 const {PaymentError} = require("./errors");
 const {checkPhone, operatorOf} = require("./wallet");
 const {feeFor, pointOf} = require("./delivery_pricing");
+const {crossCityMessage} = require("./cities");
 const {openingStatus} = require("./hours");
 const {usablePrescription, statusOf: prescriptionStatus} =
   require("./prescriptions");
@@ -100,6 +101,10 @@ async function startPayment({db, momo, uid, sellerPath, zone, deliveryLocation,
   // Frais selon la distance commerce → client (tarif réglé par l'admin).
   // Position exacte du client (facultative) : frais de porte à porte.
   const point = pointOf(deliveryPoint);
+  // Pas de livraison d'une ville à l'autre (Brazzaville / Pointe-Noire).
+  const crossCity = crossCityMessage(
+      seller.exists ? seller.get("shop_zone") : "", zone);
+  if (crossCity) throw new PaymentError("failed-precondition", crossCity);
   const delivery = await feeFor(db, seller, zone, null, point);
   const priced = priceCart(lines, zone, {prescriptionOk: !!prescription,
     fee: delivery.fee});

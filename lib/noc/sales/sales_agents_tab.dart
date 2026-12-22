@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'sales_admin_widget.dart';
 import 'sales_common.dart';
+import 'sales_partners_tab.dart' show showAssignPartnerDialog;
 
 /// Onglet Commerciaux : liste, création, modification et statut.
 class SalesAgentsTab extends StatefulWidget {
@@ -64,6 +65,7 @@ class _SalesAgentsTabState extends State<SalesAgentsTab> {
             Expanded(
                 child: Text('Comptes professionnels des commerciaux',
                     style: salesBody())),
+            if (!salesReadOnly)
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: kSalesRed),
               onPressed: _create,
@@ -92,6 +94,14 @@ class _SalesAgentsTabState extends State<SalesAgentsTab> {
                     agent: a,
                     onEdit: () => _edit(a),
                     onStatus: (s) => _setStatus(a, s),
+                    onPartner: () async {
+                      final ok = await showAssignPartnerDialog(context,
+                          kind: 'agent',
+                          targetUid: a['uid'] as String,
+                          name: '${a['displayName']}',
+                          currentPartnerUid: a['partnerUid'] as String?);
+                      if (ok) _reload();
+                    },
                   ),
                   const SizedBox(height: 10.0),
                 ],
@@ -106,11 +116,15 @@ class _SalesAgentsTabState extends State<SalesAgentsTab> {
 
 class _AgentCard extends StatelessWidget {
   const _AgentCard(
-      {required this.agent, required this.onEdit, required this.onStatus});
+      {required this.agent,
+      required this.onEdit,
+      required this.onStatus,
+      required this.onPartner});
 
   final Map<String, dynamic> agent;
   final VoidCallback onEdit;
   final ValueChanged<String> onStatus;
+  final VoidCallback onPartner;
 
   @override
   Widget build(BuildContext context) {
@@ -154,17 +168,26 @@ class _AgentCard extends StatelessWidget {
                       : 'Code ${assignment['code']} jusqu\'au ${dateFr(assignment['endsAt'] as String?)}',
                   style: salesBody(color: assignment == null ? kSalesMuted : kSalesInk),
                 ),
+                if (agent['partnerUid'] != null)
+                  Text('Rattaché à un partenaire',
+                      style: salesBody(color: kSalesInk)),
                 if (agent['statusReason'] != null)
                   Text('Motif : ${agent['statusReason']}', style: salesBody()),
               ],
             ),
           ),
-          if (status != 'archived')
+          if (status != 'archived' && !salesReadOnly)
             PopupMenuButton<String>(
               tooltip: 'Actions',
-              onSelected: (v) => v == 'edit' ? onEdit() : onStatus(v),
+              onSelected: (v) => v == 'edit'
+                  ? onEdit()
+                  : v == 'partner'
+                      ? onPartner()
+                      : onStatus(v),
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                const PopupMenuItem(
+                    value: 'partner', child: Text('Rattacher à un partenaire')),
                 if (status == 'active')
                   const PopupMenuItem(value: 'suspended', child: Text('Suspendre')),
                 if (status == 'suspended')

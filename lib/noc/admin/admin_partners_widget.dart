@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_util.dart';
 import '/noc/sales/sales_common.dart';
+import '/noc/sales/sales_partners_tab.dart' show showAssignPartnerDialog;
 import 'admin_categories_widget.dart' show loadAdminCategories;
 import 'admin_products_widget.dart' show loadAdminPartners;
 import 'admin_shell.dart';
@@ -146,6 +147,13 @@ class _AdminPartnersWidgetState extends State<AdminPartnersWidget> {
                 queryParameters: {'commerce': p['uid']}).toString()),
             primary: false
           ),
+        if (!_sellers)
+          (
+            label: 'Rattacher à un partenaire',
+            icon: Icons.handshake_outlined,
+            onTap: () => _assignPartner(p),
+            primary: false
+          ),
         (
           label: 'Modifier',
           icon: Icons.edit_rounded,
@@ -154,6 +162,16 @@ class _AdminPartnersWidgetState extends State<AdminPartnersWidget> {
         ),
       ],
     );
+  }
+
+  /// Livreur fourni par un partenaire : il le suit et le gère.
+  Future<void> _assignPartner(Map<String, dynamic> p) async {
+    final ok = await showAssignPartnerDialog(context,
+        kind: 'deliverer',
+        targetUid: p['uid'] as String,
+        name: _name(p),
+        currentPartnerUid: p['partnerUid'] as String?);
+    if (ok) _reload();
   }
 
   Future<void> _setStatus(Map<String, dynamic> p, String status) async {
@@ -455,6 +473,12 @@ class _AdminPartnersWidgetState extends State<AdminPartnersWidget> {
           tooltip: 'Modifier',
           tone: kToneOrange,
           onTap: () => _edit(p)),
+      if (!_sellers)
+        AdminActionDot(
+            icon: Icons.handshake_outlined,
+            tooltip: 'Partenaire',
+            tone: kToneViolet,
+            onTap: () => _assignPartner(p)),
       if (_sellers)
         AdminActionDot(
             icon: Icons.shopping_bag_rounded,
@@ -499,7 +523,7 @@ class _AdminPartnersWidgetState extends State<AdminPartnersWidget> {
           title: _sellers ? 'Aucun commerce' : 'Aucun livreur',
           message: 'Aucun compte ne correspond à cette recherche.'),
       onTap: _view,
-      actionsWidth: _sellers ? 206.0 : 124.0,
+      actionsWidth: _sellers ? 206.0 : 165.0,
       actions: _actions,
       columns: [
         AdminColumn(

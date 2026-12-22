@@ -232,8 +232,11 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
               ],
             ),
           ),
-          if (status == 'pending' || status == 'approved' ||
-              (status == 'paid' && c['type'] != 'reversal' && c['reversedBy'] == null))
+          if (!salesReadOnly &&
+              (status == 'pending' || status == 'approved' ||
+                  (status == 'paid' &&
+                      c['type'] != 'reversal' &&
+                      c['reversedBy'] == null)))
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -407,6 +410,7 @@ class _SalesPayoutsTabState extends State<SalesPayoutsTab> {
                       ],
                     ),
                   ),
+                  if (!salesReadOnly)
                   FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: kSalesRed),
                     onPressed: () => _prepare(listOf(data['agents'])),
@@ -458,20 +462,21 @@ class _SalesPayoutsTabState extends State<SalesPayoutsTab> {
                             ],
                           ),
                         ),
-                        if (p['status'] == 'requested')
+                        if (!salesReadOnly && p['status'] == 'requested')
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: kSalesRed),
                             onPressed: () => _decide(p, 'approve'),
                             child: const Text('Valider'),
                           ),
-                        if (p['status'] == 'approved')
+                        if (!salesReadOnly && p['status'] == 'approved')
                           FilledButton(
                             style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFF136B3D)),
                             onPressed: () => _decide(p, 'paid'),
                             child: const Text('Marquer payé'),
                           ),
-                        if (['requested', 'approved'].contains(p['status']))
+                        if (!salesReadOnly &&
+                            ['requested', 'approved'].contains(p['status']))
                           IconButton(
                             tooltip: 'Refuser',
                             onPressed: () => _decide(p, 'reject'),

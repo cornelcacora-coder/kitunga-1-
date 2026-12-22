@@ -60,6 +60,7 @@ class _SalesCampaignsTabState extends State<SalesCampaignsTab> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!salesReadOnly)
                 Wrap(
                   spacing: 10.0,
                   runSpacing: 10.0,
@@ -598,7 +599,8 @@ class _CampaignDetailState extends State<_CampaignDetail> {
         foregroundColor: Colors.white,
         title: Text('${_campaign['name']}'),
         actions: [
-          if (['draft', 'scheduled', 'active', 'paused'].contains(status))
+          if (!salesReadOnly &&
+              ['draft', 'scheduled', 'active', 'paused'].contains(status))
             IconButton(
                 tooltip: 'Modifier',
                 onPressed: _edit,
@@ -638,7 +640,7 @@ class _CampaignDetailState extends State<_CampaignDetail> {
                     style: salesBody()),
                 if (_campaign['statusReason'] != null)
                   Text('Motif : ${_campaign['statusReason']}', style: salesBody()),
-                if (next.isNotEmpty) ...[
+                if (next.isNotEmpty && !salesReadOnly) ...[
                   const SizedBox(height: 12.0),
                   Wrap(
                     spacing: 8.0,
@@ -677,7 +679,7 @@ class _CampaignDetailState extends State<_CampaignDetail> {
                       Expanded(
                           child: Text('Commerciaux affectés',
                               style: salesTitle(15.0))),
-                      if (canAssign)
+                      if (canAssign && !salesReadOnly)
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
                               backgroundColor: kSalesRed),
@@ -723,7 +725,7 @@ class _CampaignDetailState extends State<_CampaignDetail> {
                               tooltip: 'QR code et lien',
                               onPressed: () => _showQr(a),
                               icon: const Icon(Icons.qr_code_2_rounded)),
-                          if (a['status'] == 'active')
+                          if (a['status'] == 'active' && !salesReadOnly)
                             PopupMenuButton<String>(
                               onSelected: (s) => _endAssignment(a, s),
                               itemBuilder: (_) => const [

@@ -19,7 +19,7 @@ import '/mobile/components/delivery/kitunga_map.dart';
 import '/mobile/deliverer/kitunga_deliverer_pro.dart'
     show proCall, sendSafetyAlert;
 import '/noc/admin/brazzaville_zones.dart'
-    show kBrazzavilleCenter, kBrazzavilleZones;
+    show kBrazzavilleCenter, kAllZones;
 
 /// Suivi en direct d'une livraison :
 /// - client (et commerce) : carte avec le livreur qui avance, étapes,
@@ -53,7 +53,7 @@ const _trackedStatuses = {
 
 DateTime? _date(dynamic v) => v is String ? DateTime.tryParse(v) : null;
 
-ll.LatLng? _zonePoint(String zone) => kBrazzavilleZones[zone];
+ll.LatLng? _zonePoint(String zone) => kAllZones[zone];
 
 /// Position exacte reçue du serveur ({lat, lng}), ou null.
 ll.LatLng? exactPointOf(dynamic v) => v is Map && v['lat'] is num &&

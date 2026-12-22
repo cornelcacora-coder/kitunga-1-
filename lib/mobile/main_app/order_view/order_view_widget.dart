@@ -9,6 +9,7 @@ import '/mobile/components/order_progress/order_progress_widget.dart';
 import '/mobile/components/product_card/product_card_widget.dart'
     show kitungaPrice;
 import '/mobile/components/kitunga_contact.dart' show kCompanyPhones;
+import 'kitunga_receipt.dart';
 import '/mobile/components/support/kitunga_support.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -171,6 +172,25 @@ class _OrderViewWidgetState extends State<OrderViewWidget> {
                           child: _Proof(
                               label: 'Signature', url: o.userSignature)),
                   ]),
+                ),
+              ],
+              if (kitungaHasReceipt(o)) ...[
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: () => openKitungaReceipt(context, o),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _red,
+                      side: const BorderSide(color: _red),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.receipt_long_rounded, size: 20),
+                    label: Text('Voir et télécharger le reçu',
+                        style: GoogleFonts.poppins(
+                            fontSize: 15, fontWeight: FontWeight.w600)),
+                  ),
                 ),
               ],
               const SizedBox(height: 18),

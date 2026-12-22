@@ -2,6 +2,9 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/server_payment.dart';
 import '/backend/subscription.dart';
+import '/backend/kitunga_location.dart';
+import '/noc/admin/brazzaville_zones.dart'
+    show cityOfZone, kCities, kCityBrazzaville, zonesOfCity;
 import '/components/payment_method_widget.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -23,19 +26,6 @@ import 'cart_last_model.dart';
 export 'cart_last_model.dart';
 
 const _red = Color(0xFFE51A1A);
-
-/// Quartiers de livraison (mêmes noms que le serveur : pricing.js).
-const _zones = [
-  'Académie', 'Avenue de la Paix', 'Bacongo', 'Barrage', 'Batignolles',
-  'Centre sportif', 'Centre-ville', 'Château d\'eau', 'Cité des 17', 'Diata',
-  'Djiri', 'Kibina', 'Kingouari', 'Kinsoundi', 'Kintélé', 'Kombo', 'Kombé',
-  'La Base', 'La Tsiémé', 'Ma-Mboualé', 'Madibou', 'Mafouta', 'Makabandilou',
-  'Makélékélé', 'Mansimou', 'Mapassi', 'Marché Moungali', 'Massengo',
-  'Massissia', 'Mayanga', 'Mbouono', 'Mfilou', 'Mikalou', 'Moukondo',
-  'Moukoundzi-Ngouaka', 'Moungali', 'Moussosso', 'Mpila', 'Mpissa',
-  'Ngamakosso', 'Nganga-Lingolo', 'Ndjiri', 'O.C.H', 'Ouenzé',
-  'Plateau des 15 ans', 'Poto-Poto', 'Sadelmi', 'Soprogie', 'Talangaï',
-];
 
 /// Panier : commerce, articles (quantités), adresse de livraison, moyen de
 /// paiement et récapitulatif ; « Commander et payer » toujours visible en
@@ -85,6 +75,14 @@ class _CartLastWidgetState extends State<CartLastWidget> {
 
   /// Lignes affichées, et donc payées, sur cet écran.
   List<CartRecord> _cartLines = [];
+
+  /// Ville du commerce (déduite de son quartier) : la livraison se fait dans
+  /// cette ville. Inconnue si le commerce n'a pas de quartier renseigné.
+  String? _shopCity;
+  String? _shopCityFor;
+
+  /// Ville choisie par le client quand celle du commerce est inconnue.
+  String? _clientCity;
   bool _paying = false;
 
   String? get _quoteKey {
@@ -171,6 +169,16 @@ class _CartLastWidgetState extends State<CartLastWidget> {
       'Mayanga', 'Moussosso', 'Mbouono', 'Kombé', 'Kibina', 'Nganga-Lingolo'
     ].contains(zone)) {
       return 2500.0;
+    }
+    // Pointe-Noire (mêmes paliers que cities.js).
+    if (const [
+      'Loandjili', 'Mongo-Mpoukou', 'Mongo-Kamba', 'Siafoumou',
+      'Tchimbamba', 'Aéroport'
+    ].contains(zone)) {
+      return 1500.0;
+    }
+    if (const ['Ngoyo', 'Vindoulou', 'Côte Matève'].contains(zone)) {
+      return 2000.0;
     }
     return 1000.0;
   }
@@ -588,17 +596,68 @@ class _CartLastWidgetState extends State<CartLastWidget> {
               borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: _red, width: 1.4)),
         );
+    // Ville du commerce (chargée une fois par commerce).
+    final seller = _sellerRef;
+    if (seller != null && _shopCityFor != seller.path) {
+      _shopCityFor = seller.path;
+      UserRecord.getDocumentOnce(seller).then((s) {
+        if (!mounted) return;
+        final c = cityOfZone('${s.snapshotData['shop_zone'] ?? ''}'.trim());
+        safeSetState(() {
+          _shopCity = c;
+          final z = _model.zoneValue;
+          if (c != null && z != null && cityOfZone(z) != c) {
+            _model.zoneValue = null;
+            _model.zone = null;
+          }
+        });
+      }).catchError((_) {});
+    }
+    final city = _shopCity ??
+        _clientCity ??
+        KitungaLocationStore.instance.city ??
+        kCityBrazzaville;
+    final zones = zonesOfCity(city);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_shopCity != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: InputDecorator(
+              decoration: deco('Ville de livraison', Icons.location_city_rounded),
+              child: Text('$city (ville du commerce)'),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: DropdownButtonFormField<String>(
+              initialValue: city,
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(14),
+              decoration:
+                  deco('Ville', Icons.location_city_rounded),
+              items: [
+                for (final c in kCities)
+                  DropdownMenuItem(value: c, child: Text(c)),
+              ],
+              onChanged: (c) => safeSetState(() {
+                _clientCity = c;
+                _model.zoneValue = null;
+                _model.zone = null;
+              }),
+            ),
+          ),
         DropdownButtonFormField<String>(
-          initialValue: _model.zoneValue,
+          key: ValueKey('cart-zone-$city'),
+          initialValue: zones.contains(_model.zoneValue) ? _model.zoneValue : null,
           isExpanded: true,
           menuMaxHeight: 380,
           borderRadius: BorderRadius.circular(14),
           decoration: deco('Quartier', Icons.map_outlined),
           items: [
-            for (final z in _zones) DropdownMenuItem(value: z, child: Text(z)),
+            for (final z in zones) DropdownMenuItem(value: z, child: Text(z)),
           ],
           onChanged: (val) {
             final fee = getDeliveryFeeForZone(val);

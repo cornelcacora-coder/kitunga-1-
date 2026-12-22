@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '/backend/server_payment.dart' show ServerPaymentException;
 import '/noc/sales/sales_common.dart';
 import 'admin_layout.dart';
-import 'brazzaville_zones.dart' show kBrazzavilleZones;
+import 'brazzaville_zones.dart' show kAllZones;
 
 /// Tarif de livraison (adresse /tarif-livraison) : frais selon la distance
 /// entre le quartier du commerce et celui du client. Le serveur fait le
@@ -37,8 +37,8 @@ const _fields = [
 /// Même calcul que le serveur (pour la simulation seulement).
 ({int fee, double km})? simulateDeliveryFee(
     Map<String, num> s, String shop, String client) {
-  final p = kBrazzavilleZones[shop];
-  final q = kBrazzavilleZones[client];
+  final p = kAllZones[shop];
+  final q = kAllZones[client];
   if (p == null || q == null) return null;
   double rad(double d) => d * math.pi / 180;
   final h = math.pow(math.sin(rad(q.latitude - p.latitude) / 2), 2) +
@@ -128,7 +128,7 @@ class _AdminDeliveryPricingWidgetState
 
   @override
   Widget build(BuildContext context) {
-    final zones = kBrazzavilleZones.keys.toList()..sort();
+    final zones = kAllZones.keys.toList()..sort();
     final sim = simulateDeliveryFee(_values, _shop, _client);
     return AdminShell(
       current: 'deliveryPricing',

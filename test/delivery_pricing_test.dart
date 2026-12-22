@@ -33,7 +33,12 @@ void main() {
         home: Scaffold(
             body: KitungaShopZoneField(
                 value: null, onChanged: (v) => chosen = v))));
-    await tester.tap(find.byKey(const ValueKey('shop-zone')));
+    // La ville d'abord, puis le quartier de cette ville.
+    await tester.tap(find.byKey(const ValueKey('shop-city')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Brazzaville').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-zone-Brazzaville')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bacongo').last);
     await tester.pumpAndSettle();

@@ -140,7 +140,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: SalesAdminWidget.routeName,
           path: SalesAdminWidget.routePath,
           builder: (context, params) =>
-              KitungaAdminGuard(child: SalesAdminWidget()),
+              KitungaAdminGuard(
+                  roles: const ['Admin', 'Partner'],
+                  child: SalesAdminWidget()),
+        ),
+        FFRoute(
+          name: PartnersAdminWidget.routeName,
+          path: PartnersAdminWidget.routePath,
+          builder: (context, params) =>
+              KitungaAdminGuard(child: PartnersAdminWidget()),
         ),
         FFRoute(
           name: AdminOpsWidget.routeName,

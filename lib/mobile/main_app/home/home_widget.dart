@@ -1,4 +1,5 @@
 import '/mobile/components/kitunga_image/kitunga_image.dart';
+import '/backend/kitunga_app_update.dart';
 import '/backend/order_status.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -64,6 +65,11 @@ class _HomeWidgetState extends State<HomeWidget> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _model = createModel(context, () => HomeModel());
+
+    // Une nouvelle version est-elle disponible ? (Google Play / App Store)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) KitungaAppUpdate.checkAndPrompt(context);
+    });
 
     getCurrentUserLocation(defaultLocation: LatLng(0.0, 0.0), cached: true)
         .then((loc) => safeSetState(() => currentUserLocationValue = loc));

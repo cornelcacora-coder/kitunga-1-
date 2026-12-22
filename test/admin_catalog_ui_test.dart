@@ -139,6 +139,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Livreurs'), findsOneWidget);
       expect(find.text('Commerçants & boutiques'), findsOneWidget);
+      expect(find.text('Suivi des partenaires'), findsOneWidget);
+      // Le menu défile : « Gestion » peut être hors de l'écran.
+      await tester.ensureVisible(find.text('Gestion'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Gestion'));
       await tester.pumpAndSettle();
       expect(find.text('Module commercial'), findsOneWidget);

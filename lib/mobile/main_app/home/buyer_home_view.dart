@@ -4,6 +4,7 @@ import '/backend/backend.dart';
 import '/backend/kitunga_categories.dart';
 import '/backend/kitunga_banners.dart';
 import '/backend/kitunga_notifications.dart';
+import '/backend/kitunga_location.dart';
 import '/mobile/main_app/subscription/my_subscription_page.dart'
     show openMySubscription;
 import '/mobile/main_app/search/kitunga_search_page.dart' show openKitungaSearch;
@@ -51,6 +52,9 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
   void initState() {
     super.initState();
     KitungaBannerStore.instance.addListener(_onBanners);
+    // Zone du client : les commerces de son quartier passent en premier.
+    KitungaLocationStore.instance.addListener(_onLocation);
+    KitungaLocationStore.instance.load();
     // Auto-scroll toutes les 4 secondes
     _bannerTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted) return;
@@ -79,6 +83,261 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
     });
   }
 
+  void _onLocation() {
+    if (mounted) setState(() {});
+  }
+
+  String? get _myCity => KitungaLocationStore.instance.city;
+  String? get _myZone => KitungaLocationStore.instance.zone;
+
+  /// Choix de la ville (puis du quartier, facultatif) du client.
+  Future<void> _pickLocation() async {
+    final store = KitungaLocationStore.instance;
+    final chosen = await showModalBottomSheet<({String? city, String? zone})>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22.0)),
+      ),
+      builder: (ctx) {
+        final theme = FlutterFlowTheme.of(ctx);
+        // null : liste des villes ; sinon liste des quartiers de cette ville.
+        String? openCity;
+        const red = Color(0xFFE51A1A);
+        const check = Icon(Icons.check_rounded, color: red);
+        return StatefulBuilder(
+          builder: (ctx, setSheet) => DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.7,
+            maxChildSize: 0.92,
+            builder: (_, controller) => Column(
+              children: [
+                const SizedBox(height: 10.0),
+                Container(
+                  width: 40.0,
+                  height: 4.0,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD1D5DB),
+                    borderRadius: BorderRadius.circular(2.0),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8.0, 12.0, 20.0, 4.0),
+                  child: Row(
+                    children: [
+                      if (openCity != null)
+                        IconButton(
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          onPressed: () => setSheet(() => openCity = null),
+                        )
+                      else
+                        const SizedBox(width: 12.0),
+                      Expanded(
+                        child: Text(
+                          openCity ?? 'Dans quelle ville êtes-vous ?',
+                          style: GoogleFonts.poppins(
+                            color: theme.primaryText,
+                            fontSize: 18.0,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20.0, 0.0, 20.0, 8.0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      openCity == null
+                          ? 'Les commerces de votre ville s\'affichent en '
+                              'premier.'
+                          : 'Choisissez votre quartier (facultatif) pour voir '
+                              'd\'abord les commerces les plus proches.',
+                      style: GoogleFonts.poppins(
+                        color: theme.secondaryText,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    controller: controller,
+                    children: openCity == null
+                        ? [
+                            for (final c in KitungaLocationStore.cities)
+                              ListTile(
+                                leading: const Icon(Icons.location_city_rounded,
+                                    color: red),
+                                title: Text(c),
+                                subtitle: store.city == c && store.zone != null
+                                    ? Text(store.zone!)
+                                    : null,
+                                trailing: store.city == c
+                                    ? check
+                                    : const Icon(Icons.chevron_right_rounded),
+                                onTap: () => setSheet(() => openCity = c),
+                              ),
+                            ListTile(
+                              leading: const Icon(Icons.public_rounded),
+                              title: const Text('Toutes les villes'),
+                              trailing: store.city == null ? check : null,
+                              onTap: () => Navigator.pop(
+                                  ctx, (city: null, zone: null)),
+                            ),
+                          ]
+                        : [
+                            ListTile(
+                              leading:
+                                  const Icon(Icons.map_outlined, color: red),
+                              title: Text('Toute la ville de $openCity'),
+                              trailing:
+                                  store.city == openCity && store.zone == null
+                                      ? check
+                                      : null,
+                              onTap: () => Navigator.pop(
+                                  ctx, (city: openCity, zone: null)),
+                            ),
+                            for (final z
+                                in KitungaLocationStore.zonesIn(openCity!))
+                              ListTile(
+                                leading:
+                                    const Icon(Icons.location_on_outlined),
+                                title: Text(z),
+                                trailing: store.zone == z ? check : null,
+                                onTap: () => Navigator.pop(
+                                    ctx, (city: openCity, zone: z)),
+                              ),
+                          ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    // null : feuille fermée sans choix.
+    if (chosen == null) return;
+    await store.setLocation(chosen.city, chosen.zone);
+  }
+
+  /// Puce « 📍 Ville · Quartier » sous la salutation.
+  Widget _buildZoneChip(FlutterFlowTheme theme, bool isDark) {
+    return InkWell(
+      onTap: _pickLocation,
+      borderRadius: BorderRadius.circular(20.0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E242B) : const Color(0xFFFFF1F1),
+          borderRadius: BorderRadius.circular(20.0),
+          border: Border.all(color: const Color(0x33E51A1A)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.location_on_rounded,
+                color: Color(0xFFE51A1A), size: 16.0),
+            const SizedBox(width: 4.0),
+            Flexible(
+              child: Text(
+                KitungaLocationStore.instance.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  color: theme.primaryText,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 2.0),
+            const Icon(Icons.keyboard_arrow_down_rounded,
+                color: Color(0xFFE51A1A), size: 18.0),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Section « Près de chez vous » : commerces de la ville du client, ceux
+  /// de son quartier d'abord.
+  List<Widget> _buildNearbySection(FlutterFlowTheme theme) {
+    final city = _myCity;
+    if (city == null) return const [];
+    final nearby = kitungaNearbyFirst(
+        widget.sellers.where((s) => kitungaInCity(s, city)).toList(),
+        city,
+        _myZone);
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20.0, 22.0, 20.0, 12.0),
+        child: Row(
+          children: [
+            Container(
+              width: 4.0,
+              height: 22.0,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE51A1A),
+                borderRadius: BorderRadius.circular(2.0),
+              ),
+            ),
+            const SizedBox(width: 8.0),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Près de chez vous',
+                    style: GoogleFonts.poppins(
+                      color: theme.primaryText,
+                      fontSize: 17.0,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    _myZone == null ? city : '$city · $_myZone',
+                    style: GoogleFonts.poppins(
+                      color: theme.secondaryText,
+                      fontSize: 12.0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (nearby.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: Text(
+            'Aucun commerce à $city pour le moment. Découvrez ceux des '
+            'autres villes ci-dessous.',
+            style: GoogleFonts.poppins(
+              color: theme.secondaryText,
+              fontSize: 13.0,
+            ),
+          ),
+        )
+      else
+        SizedBox(
+          height: 236.0,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            itemCount: nearby.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14.0),
+            itemBuilder: (context, i) => _shopCard(theme, nearby[i]),
+          ),
+        ),
+    ];
+  }
+
   /// Catégories gérées par l'admin (les 5 d'origine en secours).
   static List<KitungaCategory> get _categories =>
       KitungaCategoryStore.instance.list;
@@ -93,6 +352,7 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
   void dispose() {
     _bannerTimer?.cancel();
     KitungaBannerStore.instance.removeListener(_onBanners);
+    KitungaLocationStore.instance.removeListener(_onLocation);
     _searchController.dispose();
     _scroll.dispose();
     _bannerController.dispose();
@@ -120,17 +380,24 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
 
   List<UserRecord> get _searchResults {
     final q = _query.trim().toLowerCase();
-    return widget.sellers
-        .where((s) =>
-            s.displayName.toLowerCase().contains(q) ||
-            s.category.toLowerCase().contains(q))
-        .toList();
+    return kitungaNearbyFirst(
+        widget.sellers
+            .where((s) =>
+                s.displayName.toLowerCase().contains(q) ||
+                s.category.toLowerCase().contains(q))
+            .toList(),
+        _myCity,
+        _myZone);
   }
 
   List<UserRecord> get _certifiedSellers {
     final verified = widget.sellers.where((s) => s.verified).toList();
-    if (verified.isNotEmpty) return verified;
-    return widget.sellers.take(4).toList();
+    if (verified.isNotEmpty) {
+      return kitungaNearbyFirst(verified, _myCity, _myZone);
+    }
+    return kitungaNearbyFirst(widget.sellers, _myCity, _myZone)
+        .take(4)
+        .toList();
   }
 
   @override
@@ -241,6 +508,8 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
                       fontWeight: FontWeight.normal,
                     ),
                   ),
+                  const SizedBox(height: 10.0),
+                  _buildZoneChip(theme, isDark),
                 ],
               ),
             ),
@@ -335,6 +604,9 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
 
               // 4. Bannière Hero promotionnelle ("Tout au même endroit")
               _buildHeroBanner(context),
+
+              // 4 bis. Commerces du quartier du client, en premier.
+              ..._buildNearbySection(theme),
 
               const SizedBox(height: 22.0),
 
@@ -1097,7 +1369,10 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
 
   List<Widget> _buildCategoryRow(
       FlutterFlowTheme theme, String category, String title) {
-    final shops = widget.sellers.where((s) => s.category == category).toList();
+    final shops = kitungaNearbyFirst(
+        widget.sellers.where((s) => s.category == category).toList(),
+        _myCity,
+        _myZone);
     if (shops.isEmpty) return [];
     return [
       _sectionHeader(title, onSeeAll: () => _openCategory(category)),

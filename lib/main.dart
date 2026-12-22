@@ -23,6 +23,7 @@ import 'index.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:rxdart/rxdart.dart';
 import '/backend/backend.dart';
+import '/partner/partner_home_widget.dart';
 import '/sales/sales_home_widget.dart';
 import '/backend/acquisition.dart';
 
@@ -311,9 +312,11 @@ class _NavBarPageState extends State<NavBarPage> {
       stream: _role,
       builder: (context, snapshot) => snapshot.data == 'Commercial'
           ? const SalesHomeWidget()
-          : _buildTabs(context,
-              deliverer: snapshot.data == 'Deliver',
-              seller: snapshot.data == 'Seller'),
+          : snapshot.data == 'Partner'
+              ? const PartnerHomeWidget()
+              : _buildTabs(context,
+                  deliverer: snapshot.data == 'Deliver',
+                  seller: snapshot.data == 'Seller'),
     );
   }
 
