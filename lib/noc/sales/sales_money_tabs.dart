@@ -6,8 +6,10 @@ import '/noc/ui/admin_export.dart';
 
 /// Noms des commerciaux et campagnes, pour afficher autre chose que des
 /// identifiants.
-Future<Map<String, dynamic>> _withNames(Future<Map<String, dynamic>> main) async {
-  final r = await Future.wait([main, salesQuery('agents'), salesQuery('campaigns')]);
+Future<Map<String, dynamic>> _withNames(
+    Future<Map<String, dynamic>> main) async {
+  final r =
+      await Future.wait([main, salesQuery('agents'), salesQuery('campaigns')]);
   return {
     ...r[0],
     'agentNames': {
@@ -67,7 +69,9 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
   Future<void> _decide(Map<String, dynamic> c, String decision) async {
     final reason = await askText(
         context,
-        decision == 'reject' ? 'Rejeter la commission' : 'Annuler la commission',
+        decision == 'reject'
+            ? 'Rejeter la commission'
+            : 'Annuler la commission',
         hint: c['status'] == 'paid'
             ? 'Déjà payée : une contrepassation sera déduite du prochain versement.'
             : null);
@@ -139,10 +143,20 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
                     AdminExportButton(
                       data: () => AdminExportData(
                         title: 'Commissions',
-                        subtitle: '${items.length} commission(s) · total ${fcfa(total)}',
+                        subtitle:
+                            '${items.length} commission(s) · total ${fcfa(total)}',
                         fileName: 'commissions',
-                        headers: ['Date', 'Commercial', 'Campagne', 'Type',
-                          'Formule', 'Montant', 'Statut', 'Éligible le', 'Motif'],
+                        headers: [
+                          'Date',
+                          'Commercial',
+                          'Campagne',
+                          'Type',
+                          'Formule',
+                          'Montant',
+                          'Statut',
+                          'Éligible le',
+                          'Motif'
+                        ],
                         flex: [2, 3, 3, 2, 2, 2, 2, 2, 3],
                         moneyColumns: {5},
                         rows: [
@@ -154,7 +168,8 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
                               commissionType[c['type']] ?? '${c['type'] ?? ''}',
                               planLabel[c['plan']] ?? '',
                               c['amount'] as num?,
-                              commissionStatus[c['status']]?.label ?? '${c['status'] ?? ''}',
+                              commissionStatus[c['status']]?.label ??
+                                  '${c['status'] ?? ''}',
                               dateFr(c['eligibleAt'] as String?),
                               c['statusReason'] ?? '',
                             ],
@@ -181,8 +196,9 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
     final status = c['status'] as String?;
     final flags = List<String>.from(c['flags'] as List? ?? []);
     final eligible = DateTime.tryParse('${c['eligibleAt']}');
-    final waiting =
-        status == 'pending' && eligible != null && eligible.isAfter(DateTime.now());
+    final waiting = status == 'pending' &&
+        eligible != null &&
+        eligible.isAfter(DateTime.now());
     return SalesCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +218,8 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
                   ],
                 ),
                 const SizedBox(height: 4.0),
-                Text('${agents[c['agentUid']] ?? c['agentUid']} · '
+                Text(
+                    '${agents[c['agentUid']] ?? c['agentUid']} · '
                     '${campaigns[c['campaignId']] ?? 'Campagne'}',
                     style: salesBody()),
                 Text(
@@ -210,7 +227,8 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
                     '${c['plan'] != null ? ' · formule ${planLabel[c['plan']] ?? c['plan']}' : ''}',
                     style: salesBody()),
                 if (waiting)
-                  Text('Validable à partir du ${dateFr(c['eligibleAt'] as String?)}',
+                  Text(
+                      'Validable à partir du ${dateFr(c['eligibleAt'] as String?)}',
                       style: salesBody(color: const Color(0xFFE08A00))),
                 if (c['statusReason'] != null)
                   Text('Motif : ${c['statusReason']}', style: salesBody()),
@@ -226,14 +244,16 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
                       const SizedBox(width: 4.0),
                       Flexible(
                           child: Text(commissionFlag[f] ?? f,
-                              style: salesBody(color: const Color(0xFF9A5B00)))),
+                              style:
+                                  salesBody(color: const Color(0xFF9A5B00)))),
                     ]),
                   ),
               ],
             ),
           ),
           if (!salesReadOnly &&
-              (status == 'pending' || status == 'approved' ||
+              (status == 'pending' ||
+                  status == 'approved' ||
                   (status == 'paid' &&
                       c['type'] != 'reversal' &&
                       c['reversedBy'] == null)))
@@ -250,8 +270,10 @@ class _SalesCommissionsTabState extends State<SalesCommissionsTab> {
                   onSelected: (d) => _decide(c, d),
                   itemBuilder: (_) => [
                     if (status != 'paid')
-                      const PopupMenuItem(value: 'reject', child: Text('Rejeter')),
-                    const PopupMenuItem(value: 'reverse', child: Text('Annuler')),
+                      const PopupMenuItem(
+                          value: 'reject', child: Text('Rejeter')),
+                    const PopupMenuItem(
+                        value: 'reverse', child: Text('Annuler')),
                   ],
                 ),
               ],
@@ -304,12 +326,14 @@ class _SalesPayoutsTabState extends State<SalesPayoutsTab> {
                 DropdownButtonFormField<String>(
                   initialValue: agentUid,
                   isExpanded: true,
+                  style: salesFieldStyle(),
                   decoration: salesInput('Commercial'),
                   items: [
                     for (final a in candidates)
                       DropdownMenuItem(
                           value: a['uid'] as String,
-                          child: Text('${a['agentCode']} · ${a['displayName']}')),
+                          child:
+                              Text('${a['agentCode']} · ${a['displayName']}')),
                   ],
                   onChanged: (v) => setLocal(() => agentUid = v!),
                 ),
@@ -318,7 +342,8 @@ class _SalesPayoutsTabState extends State<SalesPayoutsTab> {
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Annuler')),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kSalesRed),
               onPressed: () => Navigator.pop(ctx, true),
@@ -354,9 +379,8 @@ class _SalesPayoutsTabState extends State<SalesPayoutsTab> {
       data['externalReference'] = r;
     }
     if (!mounted) return;
-    final ok = await runSalesAction(
-        context, () => salesCall('kitungaDecidePayout', data),
-        'Versement mis à jour.');
+    final ok = await runSalesAction(context,
+        () => salesCall('kitungaDecidePayout', data), 'Versement mis à jour.');
     if (ok) _reload();
   }
 
@@ -384,39 +408,51 @@ class _SalesPayoutsTabState extends State<SalesPayoutsTab> {
                   spacing: 10.0,
                   runSpacing: 10.0,
                   children: [
-                  AdminExportButton(
-                    data: () => AdminExportData(
-                      title: 'Versements aux commerciaux',
-                      subtitle: '${payouts.length} versement(s)',
-                      fileName: 'versements',
-                      headers: ['Demandé le', 'Commercial', 'Montant',
-                        'Commissions', 'Moyen de paiement', 'Statut',
-                        'Payé le', 'Référence du virement', 'Motif'],
-                      flex: [2, 3, 2, 1, 3, 2, 2, 3, 3],
-                      moneyColumns: {2},
-                      rows: [
-                        for (final p in payouts)
-                          [
-                            dateFr(p['requestedAt'] as String?),
-                            agents[p['agentUid']] ?? p['agentUid'] ?? '',
-                            p['amount'] as num?,
-                            p['itemsCount'] as num?,
-                            payoutMethodLabel(p['method'] as Map?),
-                            payoutStatus[p['status']]?.label ?? '${p['status'] ?? ''}',
-                            p['paidAt'] == null ? '' : dateFr(p['paidAt'] as String?),
-                            p['externalReference'] ?? '',
-                            p['statusReason'] ?? '',
-                          ],
-                      ],
+                    AdminExportButton(
+                      data: () => AdminExportData(
+                        title: 'Versements aux commerciaux',
+                        subtitle: '${payouts.length} versement(s)',
+                        fileName: 'versements',
+                        headers: [
+                          'Demandé le',
+                          'Commercial',
+                          'Montant',
+                          'Commissions',
+                          'Moyen de paiement',
+                          'Statut',
+                          'Payé le',
+                          'Référence du virement',
+                          'Motif'
+                        ],
+                        flex: [2, 3, 2, 1, 3, 2, 2, 3, 3],
+                        moneyColumns: {2},
+                        rows: [
+                          for (final p in payouts)
+                            [
+                              dateFr(p['requestedAt'] as String?),
+                              agents[p['agentUid']] ?? p['agentUid'] ?? '',
+                              p['amount'] as num?,
+                              p['itemsCount'] as num?,
+                              payoutMethodLabel(p['method'] as Map?),
+                              payoutStatus[p['status']]?.label ??
+                                  '${p['status'] ?? ''}',
+                              p['paidAt'] == null
+                                  ? ''
+                                  : dateFr(p['paidAt'] as String?),
+                              p['externalReference'] ?? '',
+                              p['statusReason'] ?? '',
+                            ],
+                        ],
+                      ),
                     ),
-                  ),
-                  if (!salesReadOnly)
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: kSalesRed),
-                    onPressed: () => _prepare(listOf(data['agents'])),
-                    icon: const Icon(Icons.add_card_rounded),
-                    label: const Text('Préparer un versement'),
-                  ),
+                    if (!salesReadOnly)
+                      FilledButton.icon(
+                        style:
+                            FilledButton.styleFrom(backgroundColor: kSalesRed),
+                        onPressed: () => _prepare(listOf(data['agents'])),
+                        icon: const Icon(Icons.add_card_rounded),
+                        label: const Text('Préparer un versement'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 16.0),
@@ -464,7 +500,8 @@ class _SalesPayoutsTabState extends State<SalesPayoutsTab> {
                         ),
                         if (!salesReadOnly && p['status'] == 'requested')
                           FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: kSalesRed),
+                            style: FilledButton.styleFrom(
+                                backgroundColor: kSalesRed),
                             onPressed: () => _decide(p, 'approve'),
                             child: const Text('Valider'),
                           ),

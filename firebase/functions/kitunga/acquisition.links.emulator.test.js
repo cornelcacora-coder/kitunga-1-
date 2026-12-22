@@ -131,9 +131,24 @@ test("lien : code faux, désactivé ou campagne arrêtée, sans attribution",
       assert.equal((await events()).length, 0);
     });
 
+test("lien : un même téléphone ne compte qu'un clic par code et par jour",
+    async () => {
+      const first = await click(`/r/${codeA}`);
+      for (let i = 0; i < 5; i++) {
+        const again = await click(`/r/${codeA}`);
+        assert.equal(again.statusCode, 302);
+        // Le suivi de l'installation reprend le clic déjà compté.
+        assert.equal(again.location, first.location);
+      }
+      assert.equal((await events()).length, 1);
+      // Un autre téléphone (autre modèle) sur la même adresse compte à part.
+      await click(`/r/${codeA}`, {ua: ANDROID + " Pixel"});
+      assert.equal((await events()).length, 2);
+    });
+
 test("lien : 30 clics par adresse et par jour, puis plus comptés", async () => {
   for (let i = 0; i < links.MAX_CLICKS_PER_IP_PER_DAY + 3; i++) {
-    const res = await click(`/r/${codeA}`);
+    const res = await click(`/r/${codeA}`, {ua: `${ANDROID} tel${i}`});
     assert.equal(res.statusCode, 302);
   }
   await click(`/r/${codeA}`, {ip: "41.202.10.99"});

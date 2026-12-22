@@ -130,20 +130,29 @@ async function handleReferralClick(req, res, {db, secret,
         const ip = String(req.get("x-forwarded-for") || req.ip || "")
             .split(",")[0].trim();
         const hash = ipHash(ip, secret, now);
+        // Un même téléphone (adresse + modèle) ne compte qu'un clic par code
+        // et par jour : rescanner le QR ne gonfle pas les chiffres.
+        const device = ipHash(`${ip}|${ua}`, secret, now);
         const eventRef = db.collection(COLLECTIONS.events).doc();
         const limitRef = db.doc(`acquisition_limits/click_${hash}_${dayKey(now)}`);
-        const recorded = await db.runTransaction(async (tx) => {
-          const limit = await tx.get(limitRef);
+        const deviceRef = db.doc(
+            `acquisition_limits/clickdev_${device}_${code}_${dayKey(now)}`);
+        const clickId = await db.runTransaction(async (tx) => {
+          const [limit, seen] = await Promise.all([tx.get(limitRef),
+            tx.get(deviceRef)]);
+          // Déjà compté : on garde le même clic pour le suivi de l'installation.
+          if (seen.exists) return seen.get("event_id") || null;
           const count = limit.exists ? limit.get("count") : 0;
-          if (count >= MAX_CLICKS_PER_IP_PER_DAY) return false;
+          if (count >= MAX_CLICKS_PER_IP_PER_DAY) return null;
           tx.set(limitRef, {count: count + 1, day: dayKey(now)}, {merge: true});
+          tx.set(deviceRef, {event_id: eventRef.id, day: dayKey(now)});
           tx.create(eventRef, {type: "click", code, campaign_id: check.campaignId,
             agent_uid: check.agentUid, assignment_id: check.assignmentId,
             platform: android ? "android" : /iphone|ipad/i.test(ua) ? "ios" :
               "other", ip_hash: hash, created_at: ts()});
-          return true;
+          return eventRef.id;
         });
-        if (recorded) target.clickId = eventRef.id;
+        if (clickId) target.clickId = clickId;
       }
     }
   } catch (e) {

@@ -8,7 +8,7 @@
  *
  * db et momo sont injectés (tests avec l'émulateur et un MTN simulé).
  */
-const {priceCart} = require("./pricing");
+const {priceCart, cleanZone} = require("./pricing");
 const {subscriptionActive} = require("./subscriptions");
 const {PaymentError} = require("./errors");
 const {checkPhone, operatorOf} = require("./wallet");
@@ -43,10 +43,11 @@ async function loadCart(db, userRef, sellerRef) {
 }
 
 /** Démarre un paiement. Renvoie {referenceId, amount, subtotal, fee}. */
-async function startPayment({db, momo, uid, sellerPath, zone, deliveryLocation,
+async function startPayment({db, momo, uid, sellerPath, zone: rawZone, deliveryLocation,
   deliveryPoint,
   phone, operator: rawOperator, now = new Date()}) {
   if (!uid) throw new PaymentError("unauthenticated", "Connexion requise.");
+  const zone = cleanZone(rawZone);
   if (!zone) throw new PaymentError("invalid-argument", "Quartier requis.");
   const operator = operatorOf(rawOperator);
   const payer = checkPhone(phone, operator);

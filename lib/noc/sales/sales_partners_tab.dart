@@ -87,8 +87,7 @@ class _SalesPartnersTabState extends State<SalesPartnersTab> {
             return Column(
               children: [
                 for (final p in partners) ...[
-                  _PartnerCard(
-                      partner: p, onStatus: (s) => _setStatus(p, s)),
+                  _PartnerCard(partner: p, onStatus: (s) => _setStatus(p, s)),
                   const SizedBox(height: 10.0),
                 ],
               ],
@@ -221,6 +220,7 @@ class _PartnerFormState extends State<_PartnerForm> {
               children: [
                 TextFormField(
                     controller: _name,
+                    style: salesFieldStyle(),
                     decoration: salesInput('Nom du partenaire',
                         hint: 'Nom de l\'entreprise'),
                     validator: _required),
@@ -228,6 +228,7 @@ class _PartnerFormState extends State<_PartnerForm> {
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
+                  style: salesFieldStyle(),
                   decoration: salesInput('Adresse e-mail de connexion'),
                   validator: _required,
                 ),
@@ -235,6 +236,7 @@ class _PartnerFormState extends State<_PartnerForm> {
                 TextFormField(
                   controller: _password,
                   obscureText: true,
+                  style: salesFieldStyle(),
                   decoration: salesInput('Mot de passe provisoire',
                       helper: '8 caractères minimum. À transmettre au '
                           'partenaire, qui pourra le changer.'),
@@ -245,6 +247,7 @@ class _PartnerFormState extends State<_PartnerForm> {
                 TextFormField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
+                  style: salesFieldStyle(),
                   decoration: salesInput('Téléphone (facultatif)',
                       hint: '06 XXX XX XX'),
                 ),
@@ -336,9 +339,7 @@ class _AssignPartnerDialogState extends State<_AssignPartnerDialog> {
               'targetUid': widget.targetUid,
               'partnerUid': _selected,
             }),
-        _selected.isEmpty
-            ? 'Rattachement retiré.'
-            : 'Rattaché au partenaire.');
+        _selected.isEmpty ? 'Rattachement retiré.' : 'Rattaché au partenaire.');
     if (!mounted) return;
     if (ok) {
       Navigator.pop(context, true);
@@ -366,8 +367,7 @@ class _AssignPartnerDialogState extends State<_AssignPartnerDialog> {
               return Text('${snap.error}', style: salesBody());
             }
             final partners = listOf(snap.data!['partners'])
-                .where((p) =>
-                    p['status'] == 'active' || p['uid'] == _selected)
+                .where((p) => p['status'] == 'active' || p['uid'] == _selected)
                 .toList();
             final known = partners.any((p) => p['uid'] == _selected);
             return Column(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '/noc/ui/admin_kit.dart' show AdminThemeScope;
 import '/sales/referral_qr.dart';
 import 'sales_admin_widget.dart';
 import 'sales_common.dart';
@@ -38,10 +39,13 @@ class _SalesCampaignsTabState extends State<SalesCampaignsTab> {
     if (ok == true) _reload();
   }
 
-  Future<void> _open(Map<String, dynamic> campaign,
-      List<Map<String, dynamic>> rules) async {
+  Future<void> _open(
+      Map<String, dynamic> campaign, List<Map<String, dynamic>> rules) async {
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => _CampaignDetail(campaign: campaign, rules: rules),
+      // Page ouverte à part : on lui redonne le thème admin, sans quoi ses
+      // champs et fenêtres prennent le thème sombre du téléphone.
+      builder: (_) => AdminThemeScope(
+          child: _CampaignDetail(campaign: campaign, rules: rules)),
     ));
     _reload();
   }
@@ -61,30 +65,32 @@ class _SalesCampaignsTabState extends State<SalesCampaignsTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!salesReadOnly)
-                Wrap(
-                  spacing: 10.0,
-                  runSpacing: 10.0,
-                  alignment: WrapAlignment.end,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _newRule,
-                      icon: const Icon(Icons.rule_rounded),
-                      label: const Text('Nouveau barème'),
-                    ),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: kSalesRed),
-                      onPressed: () => _newCampaign(rules),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Nouvelle campagne'),
-                    ),
-                  ],
-                ),
+                  Wrap(
+                    spacing: 10.0,
+                    runSpacing: 10.0,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _newRule,
+                        icon: const Icon(Icons.rule_rounded),
+                        label: const Text('Nouveau barème'),
+                      ),
+                      FilledButton.icon(
+                        style:
+                            FilledButton.styleFrom(backgroundColor: kSalesRed),
+                        onPressed: () => _newCampaign(rules),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Nouvelle campagne'),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 16.0),
                 if (campaigns.isEmpty)
                   const SalesEmpty(
                     icon: Icons.campaign_outlined,
                     title: 'Aucune campagne',
-                    text: 'Créez un barème, puis une campagne, puis affectez-y vos commerciaux.',
+                    text:
+                        'Créez un barème, puis une campagne, puis affectez-y vos commerciaux.',
                   ),
                 for (final c in campaigns) ...[
                   SalesCard(
@@ -219,19 +225,23 @@ class _RuleFormState extends State<_RuleForm> {
                 const SizedBox(height: 14.0),
                 TextFormField(
                     controller: _label,
-                    decoration: salesInput('Nom du barème', hint: 'Lancement 2026'),
+                    style: salesFieldStyle(),
+                    decoration:
+                        salesInput('Nom du barème', hint: 'Lancement 2026'),
                     validator: (v) =>
                         (v ?? '').trim().isEmpty ? 'Champ obligatoire' : null),
                 const SizedBox(height: 12.0),
                 TextFormField(
                     controller: _activation,
                     keyboardType: TextInputType.number,
+                    style: salesFieldStyle(),
                     decoration: salesInput('Activation vérifiée (FCFA)'),
                     validator: _amount),
                 const SizedBox(height: 12.0),
                 TextFormField(
                     controller: _subscription,
                     keyboardType: TextInputType.number,
+                    style: salesFieldStyle(),
                     decoration: salesInput('Premier abonnement payé (FCFA)'),
                     validator: _amount),
                 const SizedBox(height: 12.0),
@@ -239,15 +249,15 @@ class _RuleFormState extends State<_RuleForm> {
                     style: salesBody(color: kSalesInk)),
                 for (final p in planLabel.entries)
                   if (kOfferedPlans.contains(p.key))
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: kSalesRed,
-                    value: _plans.contains(p.key),
-                    title: Text(p.value),
-                    onChanged: (v) => setState(() =>
-                        v == true ? _plans.add(p.key) : _plans.remove(p.key)),
-                  ),
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: kSalesRed,
+                      value: _plans.contains(p.key),
+                      title: Text(p.value),
+                      onChanged: (v) => setState(() =>
+                          v == true ? _plans.add(p.key) : _plans.remove(p.key)),
+                    ),
               ],
             ),
           ),
@@ -285,9 +295,9 @@ class _CampaignFormState extends State<_CampaignForm> {
   late final _name = TextEditingController(text: _c?['name'] as String?);
   late final _description =
       TextEditingController(text: _c?['description'] as String?);
-  late final _objective = TextEditingController(text: _c?['objective'] as String?);
-  late final _grace =
-      TextEditingController(text: '${_c?['graceDays'] ?? 30}');
+  late final _objective =
+      TextEditingController(text: _c?['objective'] as String?);
+  late final _grace = TextEditingController(text: '${_c?['graceDays'] ?? 30}');
   late final _hold = TextEditingController(text: '${_c?['holdDays'] ?? 7}');
   late DateTime? _start = brazzavilleDay(_c?['startsAt'] as String?);
   // Date de fin affichée = dernier jour inclus.
@@ -346,12 +356,14 @@ class _CampaignFormState extends State<_CampaignForm> {
             }
           : null,
       child: InputDecorator(
+        baseStyle: salesFieldStyle(),
         decoration: salesInput(label),
         child: Text(
           value == null
               ? 'Choisir une date'
               : DateFormat('EEEE d MMMM yyyy', 'fr').format(value),
-          style: salesBody(color: enabled ? kSalesInk : kSalesMuted, size: 14.0),
+          style:
+              salesBody(color: enabled ? kSalesInk : kSalesMuted, size: 14.0),
         ),
       ),
     );
@@ -380,18 +392,21 @@ class _CampaignFormState extends State<_CampaignForm> {
                   ),
                 TextFormField(
                     controller: _name,
+                    style: salesFieldStyle(),
                     decoration: salesInput('Nom de la campagne'),
                     validator: (v) =>
                         (v ?? '').trim().isEmpty ? 'Champ obligatoire' : null),
                 const SizedBox(height: 12.0),
                 TextFormField(
                     controller: _objective,
+                    style: salesFieldStyle(),
                     decoration: salesInput('Objectif',
                         hint: '500 nouveaux abonnés à Poto-Poto')),
                 const SizedBox(height: 12.0),
                 TextFormField(
                     controller: _description,
                     maxLines: 3,
+                    style: salesFieldStyle(),
                     decoration: salesInput('Description')),
                 const SizedBox(height: 12.0),
                 _dateField('Premier jour', _start, (d) => _start = d,
@@ -405,6 +420,7 @@ class _CampaignFormState extends State<_CampaignForm> {
                 DropdownButtonFormField<String>(
                   initialValue: _ruleId,
                   isExpanded: true,
+                  style: salesFieldStyle(),
                   decoration: salesInput('Barème de commission'),
                   items: [
                     for (final r in widget.rules)
@@ -414,7 +430,8 @@ class _CampaignFormState extends State<_CampaignForm> {
                             overflow: TextOverflow.ellipsis),
                       ),
                   ],
-                  onChanged: _running ? null : (v) => setState(() => _ruleId = v),
+                  onChanged:
+                      _running ? null : (v) => setState(() => _ruleId = v),
                 ),
                 const SizedBox(height: 12.0),
                 Row(
@@ -424,6 +441,7 @@ class _CampaignFormState extends State<_CampaignForm> {
                         controller: _grace,
                         enabled: !_running,
                         keyboardType: TextInputType.number,
+                        style: salesFieldStyle(),
                         decoration: salesInput('Délai après la fin (jours)',
                             helper: 'Abonnements encore payés après la fin.'),
                       ),
@@ -434,6 +452,7 @@ class _CampaignFormState extends State<_CampaignForm> {
                         controller: _hold,
                         enabled: !_running,
                         keyboardType: TextInputType.number,
+                        style: salesFieldStyle(),
                         decoration: salesInput('Délai de sécurité (jours)',
                             helper: 'Avant de pouvoir valider une commission.'),
                       ),
@@ -530,8 +549,8 @@ class _CampaignDetailState extends State<_CampaignDetail> {
   Future<void> _assign(List<Map<String, dynamic>> agents) async {
     final active = agents.where((a) => a['status'] == 'active').toList();
     if (active.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Aucun commercial actif à affecter.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Aucun commercial actif à affecter.')));
       return;
     }
     final ok = await showDialog<bool>(
@@ -541,8 +560,11 @@ class _CampaignDetailState extends State<_CampaignDetail> {
   }
 
   Future<void> _endAssignment(Map<String, dynamic> a, String status) async {
-    final reason = await askText(context,
-        status == 'cancelled' ? 'Annuler l\'affectation' : 'Terminer l\'affectation',
+    final reason = await askText(
+        context,
+        status == 'cancelled'
+            ? 'Annuler l\'affectation'
+            : 'Terminer l\'affectation',
         hint: 'Le code ${a['referralCode']} sera désactivé.');
     if (reason == null || !mounted) return;
     final ok = await runSalesAction(
@@ -624,7 +646,8 @@ class _CampaignDetailState extends State<_CampaignDetail> {
                         style: salesBody(color: kSalesInk)),
                   ),
                 ]),
-                if ((_campaign['objective'] as String?)?.isNotEmpty == true) ...[
+                if ((_campaign['objective'] as String?)?.isNotEmpty ==
+                    true) ...[
                   const SizedBox(height: 8.0),
                   Text('Objectif : ${_campaign['objective']}',
                       style: salesBody(color: kSalesInk)),
@@ -639,7 +662,8 @@ class _CampaignDetailState extends State<_CampaignDetail> {
                     'sécurité : ${_campaign['holdDays']} j',
                     style: salesBody()),
                 if (_campaign['statusReason'] != null)
-                  Text('Motif : ${_campaign['statusReason']}', style: salesBody()),
+                  Text('Motif : ${_campaign['statusReason']}',
+                      style: salesBody()),
                 if (next.isNotEmpty && !salesReadOnly) ...[
                   const SizedBox(height: 12.0),
                   Wrap(
@@ -716,7 +740,8 @@ class _CampaignDetailState extends State<_CampaignDetail> {
                                     '${dateFr(a['endsAt'] as String?)}',
                                     style: salesBody()),
                                 if (a['allowOverlap'] == true)
-                                  Text('Chevauchement autorisé : ${a['overlapReason']}',
+                                  Text(
+                                      'Chevauchement autorisé : ${a['overlapReason']}',
                                       style: salesBody()),
                               ],
                             ),
@@ -729,7 +754,8 @@ class _CampaignDetailState extends State<_CampaignDetail> {
                             PopupMenuButton<String>(
                               onSelected: (s) => _endAssignment(a, s),
                               itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'ended', child: Text('Terminer')),
+                                PopupMenuItem(
+                                    value: 'ended', child: Text('Terminer')),
                                 PopupMenuItem(
                                     value: 'cancelled', child: Text('Annuler')),
                               ],
@@ -761,7 +787,8 @@ class _AssignForm extends StatefulWidget {
 
 class _AssignFormState extends State<_AssignForm> {
   late String _agentUid = widget.agents.first['uid'] as String;
-  late DateTime? _start = brazzavilleDay(widget.campaign['startsAt'] as String?);
+  late DateTime? _start =
+      brazzavilleDay(widget.campaign['startsAt'] as String?);
   late DateTime? _end = brazzavilleDay(widget.campaign['endsAt'] as String?)
       ?.subtract(const Duration(days: 1));
   bool _overlap = false;
@@ -800,8 +827,10 @@ class _AssignFormState extends State<_AssignForm> {
           if (d != null) setState(() => set(d));
         },
         child: InputDecorator(
+          baseStyle: salesFieldStyle(),
           decoration: salesInput(label),
-          child: Text(v == null ? '—' : DateFormat('d MMMM yyyy', 'fr').format(v)),
+          child:
+              Text(v == null ? '—' : DateFormat('d MMMM yyyy', 'fr').format(v)),
         ),
       );
 
@@ -819,6 +848,7 @@ class _AssignFormState extends State<_AssignForm> {
               DropdownButtonFormField<String>(
                 initialValue: _agentUid,
                 isExpanded: true,
+                style: salesFieldStyle(),
                 decoration: salesInput('Commercial'),
                 items: [
                   for (final a in widget.agents)
@@ -833,7 +863,8 @@ class _AssignFormState extends State<_AssignForm> {
               const SizedBox(height: 12.0),
               _day('Dernier jour (inclus)', _end, (d) => _end = d),
               const SizedBox(height: 4.0),
-              Text('Dans les dates de la campagne.', style: salesBody(size: 12.0)),
+              Text('Dans les dates de la campagne.',
+                  style: salesBody(size: 12.0)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeThumbColor: kSalesRed,
@@ -847,6 +878,7 @@ class _AssignFormState extends State<_AssignForm> {
                 TextField(
                   controller: _reason,
                   maxLines: 2,
+                  style: salesFieldStyle(),
                   decoration: salesInput('Motif (obligatoire, journalisé)'),
                 ),
             ],

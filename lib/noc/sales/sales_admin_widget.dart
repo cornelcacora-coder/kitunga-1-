@@ -70,6 +70,7 @@ class PartnersAdminWidget extends StatelessWidget {
 
   static const _tabs = [
     (Icons.handshake_outlined, 'Comptes partenaires'),
+    (Icons.badge_outlined, 'Commerciaux'),
     (Icons.insights_rounded, 'Activité des commerciaux'),
     (Icons.payments_outlined, 'Commissions'),
     (Icons.account_balance_wallet_outlined, 'Versements'),
@@ -87,6 +88,7 @@ class PartnersAdminWidget extends StatelessWidget {
         tabs: _tabs,
         children: const [
           SalesPartnersTab(),
+          SalesAgentsTab(),
           _OverviewTab(),
           SalesCommissionsTab(),
           SalesPayoutsTab(),

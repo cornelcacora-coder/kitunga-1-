@@ -15,7 +15,7 @@
 const admin = require("firebase-admin");
 const {AcquisitionError} = require("./acquisition/model");
 const {requireAdmin} = require("./acquisition/agents");
-const {deliveryFee: zoneFee, ZONES} = require("./pricing");
+const {deliveryFee: zoneFee, ZONES, cleanZone} = require("./pricing");
 const {POINTE_NOIRE_ZONES, cityOfPoint, crossCityMessage} =
   require("./cities");
 
@@ -202,7 +202,7 @@ async function feeFor(db, seller, clientZone, settings, clientPoint,
 /** Devis affiché au client dans le panier, avant le paiement. */
 async function deliveryQuote({db, uid, data}) {
   if (!uid) throw err("unauthenticated", "Connexion requise.");
-  const zone = String(data.zone || "");
+  const zone = cleanZone(data.zone);
   const path = String(data.sellerPath || "");
   if (!/^User\/[A-Za-z0-9]{1,128}$/.test(path)) {
     throw err("invalid-argument", "Commerce invalide.");

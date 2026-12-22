@@ -117,6 +117,14 @@ async function createSalesAgent({db, auth, uid, data, identitySecret}) {
   const phone = phoneOf(data.phone);
   const key = identityKey(phone, identitySecret);
   const payoutMethod = payoutMethodOf(data.payoutMethod);
+  // Partenaire (facultatif) : il doit exister, avant toute création de compte.
+  const partnerUid = text(data.partnerUid, 128);
+  if (partnerUid) {
+    const p = await db.doc(`User/${partnerUid}`).get();
+    if (!p.exists || p.get("role") !== "Partner") {
+      throw new AcquisitionError("not-found", "Partenaire introuvable.");
+    }
+  }
   const keyRef = db.doc(`${COLLECTIONS.agentKeys}/${key}`);
   const phoneTaken = new AcquisitionError("already-exists",
       "Ce numéro de téléphone est déjà celui d'un autre commercial.");
@@ -155,6 +163,7 @@ async function createSalesAgent({db, auth, uid, data, identitySecret}) {
         phone,
         identity_key: key,
         payout_method: payoutMethod,
+        partner_uid: partnerUid || null,
         status: "active",
         created_by: adminUid,
         created_at: now(),

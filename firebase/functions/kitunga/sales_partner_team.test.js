@@ -35,11 +35,15 @@ const db = {
   runTransaction: async (fn) => fn({
     get: async (ref) => docSnap(ref.path),
     create: (ref, d) => store.set(ref.path, d),
+    set: (ref, d) => apply(ref.path, d),
     update: (ref, c) => apply(ref.path, c),
   }),
 };
 const authUsers = {};
+let nextUid = 0;
 const auth = {
+  createUser: async () => ({uid: "nouveau" + (++nextUid)}),
+  deleteUser: async (uid) => { store.delete("deleted/" + uid); },
   updateUser: async (uid, c) => { authUsers[uid] = {...authUsers[uid], ...c}; },
   revokeRefreshTokens: async () => {},
 };
@@ -122,6 +126,16 @@ const rejects = async (fn, code) => {
     status: "archived"});
   await rejects(() => s("items", {kind: "agent", targetUid: "a1",
     status: "active"}), "failed-precondition");
+
+  // Création d'un commercial déjà rattaché à un partenaire.
+  const agents = require(__dirname + "/acquisition/agents");
+  const mk = (extra) => agents.createSalesAgent({db, auth, uid: "admin1",
+    identitySecret: "0123456789abcdef0123456789abcdef", data: {email: "c@x.com", password: "motdepasse1",
+      displayName: "Nouveau", phone: "242066000009", ...extra}});
+  await rejects(() => mk({partnerUid: "client1"}), "not-found");
+  const created = await mk({partnerUid: "autre"});
+  assert.strictEqual(store.get("sales_agents/" + created.uid).partner_uid,
+      "autre");
 
   // Partenaire suspendu : plus d'accès.
   store.set("User/items", {role: "Partner", account_status: "suspended"});

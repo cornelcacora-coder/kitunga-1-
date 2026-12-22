@@ -142,4 +142,14 @@ function priceCart(lines, zone, {prescriptionOk = false, fee: fixedFee} = {}) {
 
 const ZONES = ZONE_FEES.flatMap(([, zones]) => zones);
 
-module.exports = {deliveryFee, resolveOptions, priceCart, basePrice, ZONES};
+/**
+ * Quartier saisi librement par le client (absent de la liste) : espaces
+ * réduits, caractères de contrôle et signes < > { } retirés, 60 signes max.
+ */
+function cleanZone(raw) {
+  return String(raw == null ? "" : raw)
+      .replace(/[\u0000-\u001f\u007f<>{}\[\]\\]/g, " ")
+      .replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+module.exports = {deliveryFee, resolveOptions, priceCart, basePrice, ZONES, cleanZone};

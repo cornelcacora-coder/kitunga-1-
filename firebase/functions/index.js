@@ -257,8 +257,18 @@ exports.kitungaOnSubscriptionPaid = functions.region("us-west1")
 /** Nouvelle attribution : commission d'activation si déjà attestée. */
 exports.kitungaOnAttributionCreated = functions.region("us-west1")
     .firestore.document("acquisition_attributions/{clientUid}")
-    .onCreate((snap, context) => commissions.tryActivationCommission({
-      db: admin.firestore(), clientUid: context.params.clientUid}));
+    .onCreate(async (snap, context) => {
+      // Prévenir le commercial : sans jamais bloquer la commission.
+      try {
+        await require("./kitunga/notifications").notifyAgentOfSignup({
+          db: admin.firestore(), messaging: admin.messaging(),
+          attribution: snap.data()});
+      } catch (e) {
+        console.error("Notification commercial", e);
+      }
+      return commissions.tryActivationCommission({
+        db: admin.firestore(), clientUid: context.params.clientUid});
+    });
 
 /** Activation devenue vérifiée : commission d'activation des clients liés. */
 exports.kitungaOnActivationVerified = functions.region("us-west1")

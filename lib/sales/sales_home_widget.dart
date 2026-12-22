@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
+import '/backend/kitunga_notifications.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import '/noc/sales/sales_common.dart';
@@ -328,7 +329,15 @@ class _SalesHomeWidgetState extends State<SalesHomeWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Image.asset('assets/logo/kitunga_logo_white.png', height: 52.0),
+              Row(
+                children: [
+                  Image.asset('assets/logo/kitunga_logo_white.png',
+                      height: 52.0),
+                  const Spacer(),
+                  // Nouvelles inscriptions : cloche et notification push.
+                  const KitungaNotificationBell(size: 44),
+                ],
+              ),
               const SizedBox(height: 14.0),
               Text('ESPACE COMMERCIAL',
                   style: GoogleFonts.poppins(
