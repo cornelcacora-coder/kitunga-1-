@@ -3,6 +3,8 @@ import '/flutter_flow/flutter_flow_util.dart';
 import 'dart:math';
 import 'dart:ui';
 import '/index.dart';
+import '/flutter_flow/nav/kitunga_web_frame.dart' show kWideBreakpoint;
+import 'dart:async';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -72,10 +74,22 @@ class _IntroWidgetState extends State<IntroWidget>
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
+
+    // Ordinateur : les affiches défilent seules (sur mobile, c'est le carrousel).
+    _deskTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      if (MediaQuery.sizeOf(context).width >= kWideBreakpoint) {
+        safeSetState(() => _model.carouselCurrentIndex =
+            (_model.carouselCurrentIndex + 1) % _introSlides.length);
+      }
+    });
   }
+
+  Timer? _deskTimer;
 
   @override
   void dispose() {
+    _deskTimer?.cancel();
     _model.dispose();
 
     super.dispose();
@@ -83,6 +97,14 @@ class _IntroWidgetState extends State<IntroWidget>
 
   @override
   Widget build(BuildContext context) {
+    // Ordinateur : page d'accueil du site, pas l'affiche du téléphone.
+    if (MediaQuery.sizeOf(context).width >= kWideBreakpoint) {
+      return Scaffold(
+        key: scaffoldKey,
+        backgroundColor: Colors.white,
+        body: _buildDesktopIntro(context),
+      );
+    }
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -135,6 +157,209 @@ class _IntroWidgetState extends State<IntroWidget>
             );
           },
         ),
+      ),
+    );
+  }
+
+  static const _red = Color(0xFFE51A1A);
+  static const _playUrl =
+      'https://play.google.com/store/apps/details?id=com.ntemoconsulting.kitunga';
+  static const _appStoreUrl =
+      'https://apps.apple.com/us/app/kitunga/id6837400352';
+
+  /// Page d'accueil du site sur ordinateur : présentation à gauche, affiches
+  /// à droite, liens de téléchargement des applications.
+  Widget _buildDesktopIntro(BuildContext context) {
+    final index = _model.carouselCurrentIndex % _introSlides.length;
+    final slide = _introSlides[index];
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 1100;
+
+    Widget feature(IconData icon, String label) => Padding(
+          padding: const EdgeInsets.only(right: 22, bottom: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                  color: Color(0x14E51A1A), shape: BoxShape.circle),
+              child: Icon(icon, color: _red, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Text(label,
+                style: GoogleFonts.poppins(
+                    fontSize: 14, fontWeight: FontWeight.w500)),
+          ]),
+        );
+
+    Widget storeButton(String label, String url, IconData icon) =>
+        OutlinedButton.icon(
+          onPressed: () => launchURL(url),
+          icon: Icon(icon, size: 20),
+          label: Text(label,
+              style: GoogleFonts.poppins(
+                  fontSize: 14, fontWeight: FontWeight.w600)),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF1E242B),
+            side: const BorderSide(color: Color(0xFFD5D5D5)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14)),
+          ),
+        );
+
+    final left = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Kitunga',
+            style: GoogleFonts.poppins(
+                color: _red, fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Text('Votre boutique en ligne au Congo',
+            style: GoogleFonts.poppins(
+                fontSize: compact ? 34 : 44,
+                height: 1.15,
+                fontWeight: FontWeight.w700)),
+        const SizedBox(height: 16),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 400),
+          child: Text(slide.text,
+              key: ValueKey(index),
+              style: GoogleFonts.poppins(
+                  fontSize: 17, height: 1.55, color: const Color(0xFF555B63))),
+        ),
+        const SizedBox(height: 22),
+        Wrap(children: [
+          feature(Icons.storefront_rounded, 'Boutiques en ligne'),
+          feature(Icons.restaurant_rounded, 'Restaurants et livraison'),
+          feature(Icons.delivery_dining_rounded, 'Livraison rapide'),
+          feature(Icons.verified_user_rounded, 'Paiement sécurisé'),
+        ]),
+        const SizedBox(height: 20),
+        SizedBox(
+          height: 56,
+          child: ElevatedButton(
+            onPressed: () => context.pushNamed(OnboardingWidget.routeName),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _red,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              shadowColor: const Color(0x80E51A1A),
+              padding: const EdgeInsets.symmetric(horizontal: 34),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('Commencer',
+                  style: GoogleFonts.poppins(
+                      fontSize: 16.5, fontWeight: FontWeight.w600)),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_rounded, size: 20),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 30),
+        Text('Disponible aussi sur mobile',
+            style: GoogleFonts.poppins(
+                fontSize: 13, color: const Color(0xFF7A8088))),
+        const SizedBox(height: 10),
+        Wrap(spacing: 12, runSpacing: 10, children: [
+          storeButton('Google Play', _playUrl, Icons.android_rounded),
+          storeButton('App Store', _appStoreUrl, Icons.apple_rounded),
+        ]),
+      ],
+    );
+
+    final posters = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: SizedBox(
+            width: compact ? 340 : 400,
+            height: compact ? 500 : 580,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 700),
+              child: _deskPoster(slide, compact ? 340.0 : 400.0,
+                  compact ? 500.0 : 580.0),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(
+            _introSlides.length,
+            (i) => AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: i == index ? 22 : 7,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i == index ? _red : const Color(0xFFD0D0D0),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Color(0xFFFFF1F1)],
+        ),
+      ),
+      child: SafeArea(
+        child: Column(children: [
+          // Barre du haut : logo et accès direct à la connexion.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
+            child: Row(children: [
+              Image.asset('assets/logo/kitunga_logo.png',
+                  width: 40, height: 40, fit: BoxFit.contain),
+              const SizedBox(width: 10),
+              Text('KITUNGA',
+                  style: GoogleFonts.poppins(
+                      color: _red,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6)),
+              const Spacer(),
+              TextButton(
+                onPressed: () =>
+                    context.pushNamed(OnboardingWidget.routeName),
+                child: Text('Se connecter',
+                    style: GoogleFonts.poppins(
+                        color: _red,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(flex: 6, child: left),
+                      const SizedBox(width: 48),
+                      posters,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]),
       ),
     );
   }
@@ -236,6 +461,32 @@ class _IntroWidgetState extends State<IntroWidget>
           child: poster,
         );
       },
+    );
+  }
+
+  /// Affiche entière (jamais coupée) dans un cadre fixe : son décor prolongé
+  /// remplit le reste du cadre, comme sur le téléphone.
+  Widget _deskPoster(
+      ({String image, double aspect, String title, String text}) slide,
+      double boxW,
+      double boxH) {
+    final coreW = min(boxW * 0.92, boxH * 0.92 * slide.aspect);
+    final coreH = coreW / slide.aspect;
+    return SizedBox(
+      key: ValueKey(slide.image),
+      width: boxW,
+      height: boxH,
+      child: ClipRect(
+        child: Stack(children: [
+          Positioned(
+            left: (boxW - coreW) / 2 - coreW * _posterMarginX,
+            top: (boxH - coreH) / 2 - coreW * _posterMarginY,
+            width: coreW * (1 + 2 * _posterMarginX),
+            height: coreH + coreW * 2 * _posterMarginY,
+            child: Image.asset(slide.image, fit: BoxFit.fill),
+          ),
+        ]),
+      ),
     );
   }
 

@@ -47,6 +47,11 @@ const _webAdminPaths = {
   '/forgotPasswordLink',
 };
 
+/// Vrai pour une page de l'administration (écran large, jamais encadrée) ;
+/// faux pour le site client et les pages communes (mot de passe oublié).
+bool isWebAdminPath(String path) =>
+    _webAdminPaths.contains(path) && !path.startsWith('/forgotPassword');
+
 /// Adresse à ouvrir à la place de [uri] sur le web, ou null si elle est permise.
 String? webAdminRedirect(Uri uri) {
   final path = uri.path.isEmpty ? '/' : uri.path;
