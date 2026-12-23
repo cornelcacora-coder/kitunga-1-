@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /supervisionDashboard
+Disallow: /commercial
+Disallow: /partenaires
+Disallow: /gestion
+Disallow: /commandes
+Disallow: /livraisons
+Disallow: /finances
+Disallow: /r/
+
+Sitemap: https://kitunga.site/sitemap.xml
