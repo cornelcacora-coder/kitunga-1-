@@ -17,13 +17,21 @@ Future<({double lat, double lng, double accuracy})> Function()?
 bool inBrazzaville(double lat, double lng) =>
     lat >= -4.6 && lat <= -3.9 && lng >= 14.9 && lng <= 15.6;
 
+/// Dans l'agglomération de Pointe-Noire (même zone que le serveur).
+bool inPointeNoire(double lat, double lng) =>
+    lat >= -5.0 && lat <= -4.5 && lng >= 11.6 && lng <= 12.1;
+
+/// Dans une ville desservie : Brazzaville ou Pointe-Noire.
+bool inServiceArea(double lat, double lng) =>
+    inBrazzaville(lat, lng) || inPointeNoire(lat, lng);
+
 /// Position actuelle du téléphone, ou un message d'erreur clair.
 Future<({Map<String, double>? point, String? error, double? accuracy})>
     readExactPoint() async {
   try {
     if (exactPointOverride != null) {
       final p = await exactPointOverride!();
-      return inBrazzaville(p.lat, p.lng)
+      return inServiceArea(p.lat, p.lng)
           ? (
               point: {'lat': p.lat, 'lng': p.lng},
               error: null,
@@ -31,7 +39,8 @@ Future<({Map<String, double>? point, String? error, double? accuracy})>
             )
           : (
               point: null,
-              error: 'Cette position est hors de Brazzaville.',
+              error:
+                  'Cette position est hors de Brazzaville et de Pointe-Noire.',
               accuracy: null
             );
     }
@@ -58,10 +67,10 @@ Future<({Map<String, double>? point, String? error, double? accuracy})>
             locationSettings:
                 const LocationSettings(accuracy: LocationAccuracy.high))
         .timeout(const Duration(seconds: 20));
-    if (!inBrazzaville(p.latitude, p.longitude)) {
+    if (!inServiceArea(p.latitude, p.longitude)) {
       return (
         point: null,
-        error: 'Cette position est hors de Brazzaville.',
+        error: 'Cette position est hors de Brazzaville et de Pointe-Noire.',
         accuracy: null
       );
     }
@@ -86,6 +95,7 @@ class KitungaExactPointButton extends StatefulWidget {
     required this.point,
     required this.onChanged,
     this.label = 'Utiliser ma position exacte',
+    this.autoLocate = false,
     this.hint = 'Le livreur arrive à votre porte et les frais sont calculés '
         'au plus juste.',
   });
@@ -94,6 +104,9 @@ class KitungaExactPointButton extends StatefulWidget {
   final ValueChanged<Map<String, double>?> onChanged;
   final String label;
   final String hint;
+
+  /// Lance la localisation dès l'affichage (une fois).
+  final bool autoLocate;
 
   @override
   State<KitungaExactPointButton> createState() =>
@@ -104,6 +117,16 @@ class _KitungaExactPointButtonState extends State<KitungaExactPointButton> {
   bool _busy = false;
   String? _error;
   double? _accuracy;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoLocate && widget.point == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _locate();
+      });
+    }
+  }
 
   Future<void> _locate() async {
     setState(() {
@@ -143,10 +166,7 @@ class _KitungaExactPointButtonState extends State<KitungaExactPointButton> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                    set
-                        ? 'Position exacte enregistrée'
-                        : widget.label,
+                Text(set ? 'Position exacte enregistrée' : widget.label,
                     style: GoogleFonts.poppins(
                         fontWeight: FontWeight.w600,
                         fontSize: 13.5,

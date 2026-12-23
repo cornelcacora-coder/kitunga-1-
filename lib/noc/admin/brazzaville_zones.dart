@@ -151,3 +151,35 @@ final Map<String, ({String name, LatLng point})> _byKey = {
 /// Position d'une zone saisie (null si inconnue).
 ({String name, LatLng point})? zonePosition(String zone) =>
     _byKey[zoneKey(zone)];
+
+/// Ville où se trouve une position GPS (null hors Brazzaville et
+/// Pointe-Noire). Mêmes limites que le serveur (`cities.js`).
+String? cityOfLatLng(double lat, double lng) {
+  if (lat >= -4.6 && lat <= -3.9 && lng >= 14.9 && lng <= 15.6) {
+    return kCityBrazzaville;
+  }
+  if (lat >= -5.0 && lat <= -4.5 && lng >= 11.6 && lng <= 12.1) {
+    return kCityPointeNoire;
+  }
+  return null;
+}
+
+/// Quartier le plus proche d'une position GPS, dans la même ville, à
+/// [maxKm] au plus (6 km comme le serveur). Null si aucun.
+String? nearestZoneOf(double lat, double lng, {double maxKm = 6}) {
+  final city = cityOfLatLng(lat, lng);
+  if (city == null) return null;
+  const dist = Distance();
+  final here = LatLng(lat, lng);
+  String? best;
+  var bestKm = double.infinity;
+  for (final e in kAllZones.entries) {
+    if (cityOfZone(e.key) != city) continue;
+    final km = dist.as(LengthUnit.Meter, here, e.value) / 1000;
+    if (km < bestKm) {
+      best = e.key;
+      bestKm = km;
+    }
+  }
+  return bestKm <= maxKm ? best : null;
+}

@@ -28,6 +28,8 @@ void main() {
   test('Brazzaville seulement ; lecture des positions du serveur', () {
     expect(inBrazzaville(-4.27, 15.27), isTrue);
     expect(inBrazzaville(48.85, 2.35), isFalse);
+    expect(inServiceArea(-4.78, 11.86), isTrue); // Pointe-Noire
+    expect(inServiceArea(48.85, 2.35), isFalse);
     expect(exactPointOf({'lat': -4.28, 'lng': 15.25})!.latitude, -4.28);
     expect(exactPointOf(null), isNull);
   });
@@ -57,7 +59,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('exact-point-locate')));
     await tester.pumpAndSettle();
     expect(point, isNull);
-    expect(find.text('Cette position est hors de Brazzaville.'),
+    expect(find.text('Cette position est hors de Brazzaville et de Pointe-Noire.'),
         findsOneWidget);
   });
 

@@ -151,6 +151,21 @@ async function sellerStockMovements({db, uid, data}) {
   }).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 200)};
 }
 
+/** Quartier connu le plus proche d'un point, dans la même ville. */
+function nearestZone(p) {
+  const {ZONE_POINTS, haversineKm} = require("./delivery_pricing");
+  const {cityOfZone, cityOfPoint} = require("./cities");
+  const city = cityOfPoint(p.lat, p.lng);
+  let best = null;
+  let bestKm = Infinity;
+  for (const [zone, pt] of Object.entries(ZONE_POINTS)) {
+    if (cityOfZone(zone) !== city) continue;
+    const km = haversineKm([p.lat, p.lng], pt);
+    if (km < bestKm) { best = zone; bestKm = km; }
+  }
+  return bestKm <= 6 ? best : null;
+}
+
 /** Position exacte du commerce (point de collecte, calcul des frais). */
 async function sellerSetLocation({db, uid, data}) {
   const u = await seller(db, uid);
@@ -158,11 +173,15 @@ async function sellerSetLocation({db, uid, data}) {
   const p = pointOf(data);
   if (!p) {
     throw err("invalid-argument",
-        "Position hors de Brazzaville ou invalide. Réessayez depuis votre " +
-        "commerce.");
+        "Position hors de Brazzaville et de Pointe-Noire, ou invalide. " +
+        "Réessayez depuis votre commerce.");
   }
-  await u.ref.update({shop_point: {...p, at: ts()}});
-  return {point: p};
+  // Sans quartier renseigné : celui dont le centre est le plus proche.
+  const update = {shop_point: {...p, at: ts()}};
+  const zone = u.get("shop_zone") || nearestZone(p);
+  if (zone && !u.get("shop_zone")) update.shop_zone = zone;
+  await u.ref.update(update);
+  return {point: p, zone: zone || null};
 }
 
 /** Avis des clients sur le commerce (le vendeur ne peut pas les supprimer). */
@@ -284,5 +303,5 @@ async function sellerPerformance({db, uid, now = new Date()}) {
 
 module.exports = {sellerOrderAction, sellerSetOpen, sellerPerformance,
   sellerReviews, sellerReportReview, sellerAdjustStock, sellerStockMovements,
-  sellerSetLocation,
+  sellerSetLocation, nearestZone,
   LOW_STOCK};

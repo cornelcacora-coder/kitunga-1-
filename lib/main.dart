@@ -27,6 +27,8 @@ import '/backend/backend.dart';
 import '/partner/partner_home_widget.dart';
 import '/sales/sales_home_widget.dart';
 import '/backend/acquisition.dart';
+import '/backend/kitunga_notifications.dart'
+    show KitungaNotificationStore, kitungaMessengerKey;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,6 +106,13 @@ class _MyAppState extends State<MyApp> {
     userStream = kitungaFirebaseUserStream()
       ..listen((user) {
         _appStateNotifier.update(user);
+        // Notifications push : jeton enregistré dès la connexion, quel que
+        // soit l'écran (et non plus seulement à l'ouverture d'un accueil).
+        if (user.loggedIn) {
+          KitungaNotificationStore.instance.startPush();
+        } else {
+          KitungaNotificationStore.instance.resetPush();
+        }
       });
     jwtTokenStream.listen((_) {});
     Future.delayed(
@@ -128,6 +137,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: kitungaMessengerKey,
       title: 'Kitunga | Marketplace',
       scrollBehavior: MyAppScrollBehavior(),
       localizationsDelegates: [

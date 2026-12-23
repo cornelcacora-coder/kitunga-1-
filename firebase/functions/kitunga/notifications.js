@@ -64,6 +64,16 @@ async function saveFcmToken({db, uid, data}) {
   const token = text(data.token, 4096);
   if (!token) throw err("invalid-argument", "Jeton manquant.");
   const ref = db.doc(`User/${uid}`);
+  // Un téléphone ne reçoit que les notifications du compte connecté : si un
+  // autre compte avait ce jeton (changement de compte sur le même appareil),
+  // on le lui retire.
+  const others = await db.collection("User")
+      .where("fcm_tokens", "array-contains", token).get();
+  for (const o of others.docs) {
+    if (o.id === uid) continue;
+    await o.ref.update({fcm_tokens: admin.firestore.FieldValue
+        .arrayRemove(token)});
+  }
   await db.runTransaction(async (tx) => {
     const u = await tx.get(ref);
     if (!u.exists) throw err("not-found", "Compte introuvable.");
@@ -225,7 +235,25 @@ async function notifyAgentOfSignup({db, messaging, attribution}) {
     kind: "sales_signup", data: {code}});
 }
 
-module.exports = {notifyUsers, notifyAgentOfSignup, saveFcmToken,
+/**
+ * Prévient le commercial quand une personne installe l'application avec son
+ * lien ou son code (première ouverture vérifiée), sans donnée du client.
+ */
+async function notifyAgentOfInstall({db, messaging, installation}) {
+  const touch = await db.doc(`acquisition_touches/${installation}`).get();
+  if (!touch.exists || !touch.get("agent_uid")) return {sent: 0};
+  const agent = await db.doc(`User/${touch.get("agent_uid")}`).get();
+  if (!agent.exists || agent.get("role") !== "Commercial") return {sent: 0};
+  const code = text(touch.get("code"), 40);
+  return notifyUsers({db, messaging, users: [agent],
+    title: "Nouvelle installation",
+    body: code ? `Quelqu'un vient d'installer Kitunga avec votre code ${code}.` :
+      "Quelqu'un vient d'installer Kitunga avec votre lien.",
+    kind: "sales_install", data: {code}});
+}
+
+module.exports = {notifyUsers, notifyAgentOfSignup, notifyAgentOfInstall,
+  saveFcmToken,
   myNotifications,
   markNotificationsRead, subscriptionReminders, adminSendReminder,
   subscriptionState};

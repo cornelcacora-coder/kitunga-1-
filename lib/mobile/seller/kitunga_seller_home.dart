@@ -21,6 +21,7 @@ import '/mobile/components/shop_card_kitunga/kitunga_shop_card.dart'
 import '/mobile/components/support/kitunga_support.dart'
     show openKitungaSupport;
 import 'kitunga_seller_actions.dart';
+import 'kitunga_shop_position.dart';
 import 'kitunga_seller_pro.dart';
 import 'seller_dashboard.dart'
     show
@@ -193,6 +194,10 @@ class _Body extends StatelessWidget {
             salesToday: salesToday,
             toHandle: pending.length,
           ),
+          // Position du commerce : demandée tant qu'elle manque (calcul des frais).
+          if (!shopHasPoint(shop) &&
+              shop.snapshotData['account_status'] != 'suspended')
+            const ShopPositionCard(),
           if (offline)
             const _Banner(
                 icon: Icons.wifi_off_rounded,
