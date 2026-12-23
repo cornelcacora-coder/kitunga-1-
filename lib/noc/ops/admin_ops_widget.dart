@@ -216,6 +216,7 @@ const _roleLabel = {
   'Deliver': 'Livreur',
   'Admin': 'Administrateur',
   'Commercial': 'Commercial',
+  'Partner': 'Partenaire',
 };
 
 class _AccountsTab extends StatefulWidget {

@@ -8,6 +8,7 @@ import 'sales_agents_tab.dart';
 import 'sales_campaigns_tab.dart';
 import 'sales_common.dart';
 import 'sales_money_tabs.dart';
+import 'sales_partners_tab.dart';
 
 /// Module commercial : interface d'administration (adresse /commercial).
 class SalesAdminWidget extends StatelessWidget {
@@ -25,18 +26,70 @@ class SalesAdminWidget extends StatelessWidget {
     (Icons.history_rounded, 'Historique'),
   ];
 
+  /// Onglet de gestion des comptes partenaires : administrateur seulement.
+  static const _partnersTab = (Icons.handshake_outlined, 'Partenaires');
+
   @override
   Widget build(BuildContext context) {
+    // Le partenaire consulte tout en lecture seule ; seul l'admin gère les
+    // comptes partenaires.
+    final readOnly = salesReadOnly;
     return AdminShell(
       current: 'sales',
       title: 'Module commercial',
-      subtitle: 'Commerciaux, campagnes, commissions et versements',
+      subtitle: readOnly
+          ? 'Suivi des commerciaux (lecture seule)'
+          : 'Commerciaux, campagnes, commissions et versements',
       body: AdminTabbedBody(
-        tabs: [for (final t in _tabs) (t.$1, t.$2)],
+        tabs: [
+          for (final t in _tabs) (t.$1, t.$2),
+          if (!readOnly) (_partnersTab.$1, _partnersTab.$2),
+        ],
+        children: [
+          const _OverviewTab(),
+          const SalesAgentsTab(),
+          const SalesCampaignsTab(),
+          const SalesCommissionsTab(),
+          const SalesPayoutsTab(),
+          const _AuditTab(),
+          if (!readOnly) const SalesPartnersTab(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Espace dédié au suivi des partenaires (adresse /partenaires) :
+/// comptes partenaires, puis toutes les opérations des commerciaux qu'ils
+/// consultent (activité, commissions, versements, journal).
+class PartnersAdminWidget extends StatelessWidget {
+  const PartnersAdminWidget({super.key});
+
+  static String routeName = 'AdminPartners';
+  static String routePath = '/partenaires';
+
+  static const _tabs = [
+    (Icons.handshake_outlined, 'Comptes partenaires'),
+    (Icons.badge_outlined, 'Commerciaux'),
+    (Icons.insights_rounded, 'Activité des commerciaux'),
+    (Icons.payments_outlined, 'Commissions'),
+    (Icons.account_balance_wallet_outlined, 'Versements'),
+    (Icons.history_rounded, 'Journal'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminShell(
+      current: 'partners',
+      title: 'Suivi des partenaires',
+      subtitle: 'Comptes partenaires et opérations des commerciaux',
+      icon: Icons.handshake_rounded,
+      body: AdminTabbedBody(
+        tabs: _tabs,
         children: const [
-          _OverviewTab(),
+          SalesPartnersTab(),
           SalesAgentsTab(),
-          SalesCampaignsTab(),
+          _OverviewTab(),
           SalesCommissionsTab(),
           SalesPayoutsTab(),
           _AuditTab(),
@@ -323,6 +376,9 @@ const _auditLabels = <String, String>{
   'agent.active': 'Commercial réactivé',
   'agent.suspended': 'Commercial suspendu',
   'agent.archived': 'Commercial archivé',
+  'partner.create': 'Partenaire créé',
+  'partner.active': 'Partenaire réactivé',
+  'partner.suspended': 'Partenaire suspendu',
   'rule.create': 'Barème créé',
   'campaign.create': 'Campagne créée',
   'campaign.update': 'Campagne modifiée',

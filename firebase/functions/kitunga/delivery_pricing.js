@@ -15,7 +15,9 @@
 const admin = require("firebase-admin");
 const {AcquisitionError} = require("./acquisition/model");
 const {requireAdmin} = require("./acquisition/agents");
-const {deliveryFee: zoneFee, ZONES} = require("./pricing");
+const {deliveryFee: zoneFee, ZONES, cleanZone} = require("./pricing");
+const {POINTE_NOIRE_ZONES, cityOfPoint, crossCityMessage} =
+  require("./cities");
 
 const err = (code, message) => new AcquisitionError(code, message);
 const SETTINGS = "Settings/delivery_pricing";
@@ -72,7 +74,10 @@ const ZONE_POINTS = {
   "Mbouono": [-4.3000, 15.1850],
   "Kombé": [-4.3500, 15.2000],
   "Kibina": [-4.3250, 15.1950],
-  "Nganga-Lingolo": [-4.3700, 15.1700]
+  "Nganga-Lingolo": [-4.3700, 15.1700],
+  // Pointe-Noire (cities.js)
+  ...Object.fromEntries(Object.entries(POINTE_NOIRE_ZONES)
+      .map(([name, z]) => [name, [z[0], z[1]]])),
 };
 
 const DEFAULTS = {
@@ -116,15 +121,16 @@ async function loadSettings(db) {
  * km : distance retenue (route estimée), null en mode « zones ».
  */
 /**
- * Point GPS valide dans l'agglomération de Brazzaville ({lat, lng}), ou
- * null. Sert pour la position exacte du client et du commerce.
+ * Point GPS valide dans l'agglomération de Brazzaville ou de Pointe-Noire
+ * ({lat, lng}), ou null. Sert pour la position exacte du client et du
+ * commerce.
  */
 function pointOf(v) {
   if (!v || typeof v !== "object") return null;
   const lat = Number(v.lat);
   const lng = Number(v.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < -4.6 || lat > -3.9 || lng < 14.9 || lng > 15.6) return null;
+  if (!cityOfPoint(lat, lng)) return null;
   return {lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6};
 }
 
@@ -196,12 +202,15 @@ async function feeFor(db, seller, clientZone, settings, clientPoint,
 /** Devis affiché au client dans le panier, avant le paiement. */
 async function deliveryQuote({db, uid, data}) {
   if (!uid) throw err("unauthenticated", "Connexion requise.");
-  const zone = String(data.zone || "");
+  const zone = cleanZone(data.zone);
   const path = String(data.sellerPath || "");
   if (!/^User\/[A-Za-z0-9]{1,128}$/.test(path)) {
     throw err("invalid-argument", "Commerce invalide.");
   }
   const seller = await db.doc(path).get();
+  const crossCity = crossCityMessage(
+      seller.exists ? seller.get("shop_zone") : "", zone);
+  if (crossCity) throw err("failed-precondition", crossCity);
   const r = await feeFor(db, seller, zone, null, data.point);
   return {...r, shopZone: seller.exists ? seller.get("shop_zone") || "" : ""};
 }

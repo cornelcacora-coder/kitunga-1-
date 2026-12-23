@@ -6,17 +6,24 @@
  * au modèle d'options (lib/backend/kitunga_options.dart).
  */
 
+const {POINTE_NOIRE_ZONES} = require("./cities");
+
+/** Quartiers de Pointe-Noire regroupés par frais de secours (cities.js). */
+const pointeNoireByFee = (fee) => Object.entries(POINTE_NOIRE_ZONES)
+    .filter(([, z]) => z[2] === fee).map(([name]) => name);
+
 const ZONE_FEES = [
   [1000, ["Makélékélé", "Centre sportif", "Kinsoundi", "Diata", "Kingouari",
     "Moukoundzi-Ngouaka", "Château d'eau", "Barrage", "Bacongo", "Mpissa",
     "Poto-Poto", "Centre-ville", "Moungali", "O.C.H", "Plateau des 15 ans",
     "Batignolles", "Moukondo", "Avenue de la Paix", "Marché Moungali",
-    "Académie"]],
+    "Académie", ...pointeNoireByFee(1000)]],
   [1500, ["Ouenzé", "Mapassi", "Mpila", "La Tsiémé", "Talangaï", "Mikalou",
     "Ngamakosso", "Ma-Mboualé", "Kanga Mbandz", "Mfilou", "Sadelmi",
-    "La Base", "Mazala", "Cité des 17", "Soprogie"]],
+    "La Base", "Mazala", "Cité des 17", "Soprogie", ...pointeNoireByFee(1500)]],
   [2000, ["Madibou", "Mansimou", "Mafouta", "Massissia", "Djiri", "Ndjiri",
-    "Massengo", "Kombo", "Kintélé", "Makabandilou"]],
+    "Massengo", "Kombo", "Kintélé", "Makabandilou",
+    ...pointeNoireByFee(2000)]],
   [2500, ["Mayanga", "Moussosso", "Mbouono", "Kombé", "Kibina",
     "Nganga-Lingolo"]],
 ];
@@ -135,4 +142,14 @@ function priceCart(lines, zone, {prescriptionOk = false, fee: fixedFee} = {}) {
 
 const ZONES = ZONE_FEES.flatMap(([, zones]) => zones);
 
-module.exports = {deliveryFee, resolveOptions, priceCart, basePrice, ZONES};
+/**
+ * Quartier saisi librement par le client (absent de la liste) : espaces
+ * réduits, caractères de contrôle et signes < > { } retirés, 60 signes max.
+ */
+function cleanZone(raw) {
+  return String(raw == null ? "" : raw)
+      .replace(/[\u0000-\u001f\u007f<>{}\[\]\\]/g, " ")
+      .replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+module.exports = {deliveryFee, resolveOptions, priceCart, basePrice, ZONES, cleanZone};

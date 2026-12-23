@@ -6,7 +6,7 @@
  * (pas de téléphone de client, pas d'empreinte, pas d'adresse IP).
  */
 const {COLLECTIONS, AcquisitionError, toDate} = require("./model");
-const {requireAdmin} = require("./agents");
+const {requireAdminOrPartner} = require("./agents");
 const {referralLink} = require("./links");
 
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -99,7 +99,10 @@ async function overview(db, filters, now) {
   };
 }
 
-async function agentsList(db) {
+/** Coordonnées de paiement masquées (partenaires : lecture seule). */
+const HIDDEN_METHOD = {type: "hidden"};
+
+async function agentsList(db, {mask = false} = {}) {
   const [agents, assignments] = await Promise.all([
     db.collection(COLLECTIONS.agents).orderBy("created_at", "desc")
         .limit(300).get(),
@@ -117,7 +120,9 @@ async function agentsList(db) {
     return {uid: d.id, agentCode: a.agent_code, displayName: a.display_name,
       email: a.email, phone: a.phone, status: a.status,
       statusReason: a.status_reason || null,
-      payoutMethod: a.payout_method || null, createdAt: iso(a.created_at),
+      partnerUid: a.partner_uid || null,
+      payoutMethod: mask && a.payout_method ? HIDDEN_METHOD :
+        a.payout_method || null, createdAt: iso(a.created_at),
       currentAssignment: current[d.id] || null};
   });
 }
@@ -185,7 +190,7 @@ async function commissionsList(db, filters) {
   return list.slice(0, 200);
 }
 
-async function payoutsList(db, filters) {
+async function payoutsList(db, filters, {mask = false} = {}) {
   const snap = await (filters.agentUid ?
     db.collection(COLLECTIONS.payouts).where("agent_uid", "==", filters.agentUid)
         .limit(200) :
@@ -194,7 +199,8 @@ async function payoutsList(db, filters) {
   const list = snap.docs.map((d) => {
     const p = d.data();
     return {id: d.id, agentUid: p.agent_uid, amount: p.amount,
-      currency: p.currency, method: p.method, status: p.status,
+      currency: p.currency, status: p.status,
+      method: mask && p.method ? HIDDEN_METHOD : p.method,
       statusReason: p.status_reason || null, itemsCount: p.items_count,
       requestedAt: iso(p.requested_at), paidAt: iso(p.paid_at),
       externalReference: p.external_reference || null};
@@ -213,8 +219,13 @@ async function auditList(db) {
   });
 }
 
+/**
+ * Lecture seule : ouverte à l'administrateur et au partenaire de suivi.
+ * Le partenaire ne voit pas les coordonnées de paiement des commerciaux.
+ */
 async function salesAdminQuery({db, uid, data, clock = () => new Date()}) {
-  await requireAdmin(db, uid);
+  const {role} = await requireAdminOrPartner(db, uid);
+  const mask = role !== "Admin";
   const filters = {
     period: text(data.period, 10) || "month",
     from: data.from, to: data.to,
@@ -224,11 +235,11 @@ async function salesAdminQuery({db, uid, data, clock = () => new Date()}) {
   };
   switch (text(data.view, 20)) {
     case "overview": return overview(db, filters, clock());
-    case "agents": return {agents: await agentsList(db)};
+    case "agents": return {agents: await agentsList(db, {mask})};
     case "campaigns": return campaignsList(db);
     case "campaign": return campaignDetail(db, text(data.campaignId, 128));
     case "commissions": return {commissions: await commissionsList(db, filters)};
-    case "payouts": return {payouts: await payoutsList(db, filters)};
+    case "payouts": return {payouts: await payoutsList(db, filters, {mask})};
     case "audit": return {audit: await auditList(db)};
     default:
       throw new AcquisitionError("invalid-argument", "Vue inconnue.");

@@ -2,6 +2,9 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/server_payment.dart';
 import '/backend/subscription.dart';
+import '/backend/kitunga_location.dart';
+import '/noc/admin/brazzaville_zones.dart'
+    show cityOfZone, kCities, kCityBrazzaville, zonesOfCity;
 import '/components/payment_method_widget.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -15,6 +18,7 @@ import '/mobile/components/product_card/product_card_widget.dart'
 import '/mobile/components/shop_card_kitunga/kitunga_shop_card.dart'
     show KitungaClosedNotice, kitungaShopPlaceholder, openKitungaShop;
 import '/mobile/main_app/subscription/my_subscription_page.dart';
+import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -24,18 +28,8 @@ export 'cart_last_model.dart';
 
 const _red = Color(0xFFE51A1A);
 
-/// Quartiers de livraison (mêmes noms que le serveur : pricing.js).
-const _zones = [
-  'Académie', 'Avenue de la Paix', 'Bacongo', 'Barrage', 'Batignolles',
-  'Centre sportif', 'Centre-ville', 'Château d\'eau', 'Cité des 17', 'Diata',
-  'Djiri', 'Kibina', 'Kingouari', 'Kinsoundi', 'Kintélé', 'Kombo', 'Kombé',
-  'La Base', 'La Tsiémé', 'Ma-Mboualé', 'Madibou', 'Mafouta', 'Makabandilou',
-  'Makélékélé', 'Mansimou', 'Mapassi', 'Marché Moungali', 'Massengo',
-  'Massissia', 'Mayanga', 'Mbouono', 'Mfilou', 'Mikalou', 'Moukondo',
-  'Moukoundzi-Ngouaka', 'Moungali', 'Moussosso', 'Mpila', 'Mpissa',
-  'Ngamakosso', 'Nganga-Lingolo', 'Ndjiri', 'O.C.H', 'Ouenzé',
-  'Plateau des 15 ans', 'Poto-Poto', 'Sadelmi', 'Soprogie', 'Talangaï',
-];
+/// Valeur de la liste « Quartier » pour saisir un quartier absent de la liste.
+const _otherZone = '__autre_quartier__';
 
 /// Panier : commerce, articles (quantités), adresse de livraison, moyen de
 /// paiement et récapitulatif ; « Commander et payer » toujours visible en
@@ -85,7 +79,20 @@ class _CartLastWidgetState extends State<CartLastWidget> {
 
   /// Lignes affichées, et donc payées, sur cet écran.
   List<CartRecord> _cartLines = [];
+
+  /// Ville du commerce (déduite de son quartier) : la livraison se fait dans
+  /// cette ville. Inconnue si le commerce n'a pas de quartier renseigné.
+  String? _shopCity;
+  String? _shopCityFor;
+
+  /// Ville choisie par le client quand celle du commerce est inconnue.
+  String? _clientCity;
   bool _paying = false;
+
+  /// Le client saisit lui-même son quartier (absent de la liste).
+  bool _customZone = false;
+  final TextEditingController _customZoneController = TextEditingController();
+  Timer? _customZoneTimer;
 
   String? get _quoteKey {
     final seller = _sellerRef;
@@ -107,8 +114,7 @@ class _CartLastWidgetState extends State<CartLastWidget> {
     final q = key == null ? null : _quoteInfo[key];
     if (q == null) return null;
     final km = (q['km'] as num?)?.toDouble();
-    final kmText =
-        km == null ? '' : km.toStringAsFixed(1).replaceAll('.', ',');
+    final kmText = km == null ? '' : km.toStringAsFixed(1).replaceAll('.', ',');
     switch (q['source']) {
       case 'route':
         return 'Frais calculés sur $kmText km par la route.';
@@ -117,6 +123,18 @@ class _CartLastWidgetState extends State<CartLastWidget> {
       default:
         return 'Tarif du quartier de livraison.';
     }
+  }
+
+  /// Quartier saisi à la main : espaces réduits, 60 signes au plus.
+  void _setCustomZone(String raw) {
+    final z = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final zone = z.isEmpty ? null : (z.length > 60 ? z.substring(0, 60) : z);
+    _model.zoneValue = zone;
+    _model.zone = zone;
+    final fee = getDeliveryFeeForZone(zone);
+    _model.deliveryFees = fee;
+    FFAppState().fixedShippingFee = fee;
+    FFAppState().GrandTotalCart = FFAppState().totalCart + fee;
   }
 
   double getDeliveryFeeForZone(String? zone) {
@@ -155,22 +173,61 @@ class _CartLastWidgetState extends State<CartLastWidget> {
   double _zoneFee(String? zone) {
     if (zone == null || zone.isEmpty) return 1000.0;
     if (const [
-      'Ouenzé', 'Mapassi', 'Mpila', 'La Tsiémé', 'Talangaï', 'Mikalou',
-      'Ngamakosso', 'Ma-Mboualé', 'Kanga Mbandz', 'Mfilou', 'Sadelmi',
-      'La Base', 'Mazala', 'Cité des 17', 'Soprogie'
+      'Ouenzé',
+      'Mapassi',
+      'Mpila',
+      'La Tsiémé',
+      'Talangaï',
+      'Mikalou',
+      'Ngamakosso',
+      'Ma-Mboualé',
+      'Kanga Mbandz',
+      'Mfilou',
+      'Sadelmi',
+      'La Base',
+      'Mazala',
+      'Cité des 17',
+      'Soprogie'
     ].contains(zone)) {
       return 1500.0;
     }
     if (const [
-      'Madibou', 'Mansimou', 'Mafouta', 'Massissia', 'Djiri', 'Ndjiri',
-      'Massengo', 'Kombo', 'Kintélé', 'Makabandilou'
+      'Madibou',
+      'Mansimou',
+      'Mafouta',
+      'Massissia',
+      'Djiri',
+      'Ndjiri',
+      'Massengo',
+      'Kombo',
+      'Kintélé',
+      'Makabandilou'
     ].contains(zone)) {
       return 2000.0;
     }
     if (const [
-      'Mayanga', 'Moussosso', 'Mbouono', 'Kombé', 'Kibina', 'Nganga-Lingolo'
+      'Mayanga',
+      'Moussosso',
+      'Mbouono',
+      'Kombé',
+      'Kibina',
+      'Nganga-Lingolo'
     ].contains(zone)) {
       return 2500.0;
+    }
+    // Pointe-Noire (mêmes paliers que cities.js).
+    if (const [
+      'Loandjili',
+      'Mongo-Mpoukou',
+      'Mongo-Kamba',
+      'Siafoumou',
+      'Tchimbamba',
+      'Aéroport'
+    ].contains(zone)) {
+      return 1500.0;
+    }
+    if (const ['Ngoyo', 'Vindoulou', 'Côte Matève'].contains(zone)) {
+      return 2000.0;
     }
     return 1000.0;
   }
@@ -206,6 +263,8 @@ class _CartLastWidgetState extends State<CartLastWidget> {
 
   @override
   void dispose() {
+    _customZoneTimer?.cancel();
+    _customZoneController.dispose();
     _model.dispose();
     super.dispose();
   }
@@ -283,9 +342,7 @@ class _CartLastWidgetState extends State<CartLastWidget> {
     // Numéro saisi dans « Paiement » (MTN), sinon celui du compte.
     final operator = _model.paymentMethodModel.operator;
     final typed = _model.paymentMethodModel.phoneController.text.trim();
-    final raw = typed.isNotEmpty
-        ? typed
-        : _mtnDefault.trim();
+    final raw = typed.isNotEmpty ? typed : _mtnDefault.trim();
     var phone = raw.replaceAll(RegExp(r'[^0-9]'), '');
     if (phone.startsWith('06') && phone.length == 9) {
       phone = '242$phone';
@@ -404,6 +461,7 @@ class _CartLastWidgetState extends State<CartLastWidget> {
       final local = d.startsWith('242') ? d.substring(3) : d;
       return local.startsWith('06');
     }
+
     if (!mtn(currentPhoneNumber) && second.isNotEmpty && mtn(second)) {
       return second;
     }
@@ -588,19 +646,87 @@ class _CartLastWidgetState extends State<CartLastWidget> {
               borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: _red, width: 1.4)),
         );
+    // Ville du commerce (chargée une fois par commerce).
+    final seller = _sellerRef;
+    if (seller != null && _shopCityFor != seller.path) {
+      _shopCityFor = seller.path;
+      UserRecord.getDocumentOnce(seller).then((s) {
+        if (!mounted) return;
+        final c = cityOfZone('${s.snapshotData['shop_zone'] ?? ''}'.trim());
+        safeSetState(() {
+          _shopCity = c;
+          final z = _model.zoneValue;
+          if (c != null && z != null && !_customZone && cityOfZone(z) != c) {
+            _model.zoneValue = null;
+            _model.zone = null;
+          }
+        });
+      }).catchError((_) {});
+    }
+    final city = _shopCity ??
+        _clientCity ??
+        KitungaLocationStore.instance.city ??
+        kCityBrazzaville;
+    final zones = zonesOfCity(city);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_shopCity != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: InputDecorator(
+              decoration:
+                  deco('Ville de livraison', Icons.location_city_rounded),
+              child: Text('$city (ville du commerce)'),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: DropdownButtonFormField<String>(
+              initialValue: city,
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(14),
+              decoration: deco('Ville', Icons.location_city_rounded),
+              items: [
+                for (final c in kCities)
+                  DropdownMenuItem(value: c, child: Text(c)),
+              ],
+              onChanged: (c) => safeSetState(() {
+                _clientCity = c;
+                _customZone = false;
+                _customZoneController.clear();
+                _model.zoneValue = null;
+                _model.zone = null;
+              }),
+            ),
+          ),
         DropdownButtonFormField<String>(
-          initialValue: _model.zoneValue,
+          key: ValueKey('cart-zone-$city'),
+          initialValue: _customZone
+              ? _otherZone
+              : (zones.contains(_model.zoneValue) ? _model.zoneValue : null),
           isExpanded: true,
           menuMaxHeight: 380,
           borderRadius: BorderRadius.circular(14),
           decoration: deco('Quartier', Icons.map_outlined),
           items: [
-            for (final z in _zones) DropdownMenuItem(value: z, child: Text(z)),
+            for (final z in zones) DropdownMenuItem(value: z, child: Text(z)),
+            const DropdownMenuItem(
+                value: _otherZone,
+                child: Text('Autre quartier (je le saisis)')),
           ],
           onChanged: (val) {
+            if (val == _otherZone) {
+              _customZoneTimer?.cancel();
+              safeSetState(() {
+                _customZone = true;
+                _setCustomZone(_customZoneController.text);
+              });
+              return;
+            }
+            _customZoneTimer?.cancel();
+            _customZone = false;
             final fee = getDeliveryFeeForZone(val);
             safeSetState(() {
               _model.zoneValue = val;
@@ -611,6 +737,33 @@ class _CartLastWidgetState extends State<CartLastWidget> {
             });
           },
         ),
+        if (_customZone) ...[
+          const SizedBox(height: 10),
+          TextFormField(
+            key: const ValueKey('cart-zone-custom'),
+            controller: _customZoneController,
+            maxLength: 60,
+            textCapitalization: TextCapitalization.words,
+            decoration: deco('Votre quartier', Icons.edit_location_alt_outlined)
+                .copyWith(
+                    counterText: '',
+                    helperText: 'Tapez le nom de votre quartier. Pour un tarif '
+                        'précis, touchez « position exacte » ci-dessous.',
+                    helperMaxLines: 2),
+            onChanged: (v) {
+              // On attend la fin de la saisie avant de demander le tarif.
+              _customZoneTimer?.cancel();
+              _customZoneTimer = Timer(const Duration(milliseconds: 700), () {
+                if (mounted) safeSetState(() => _setCustomZone(v));
+              });
+              if (v.trim().isEmpty) safeSetState(() => _setCustomZone(v));
+            },
+            onFieldSubmitted: (v) {
+              _customZoneTimer?.cancel();
+              safeSetState(() => _setCustomZone(v));
+            },
+          ),
+        ],
         const SizedBox(height: 10),
         TextFormField(
           controller: _model.locationTextController,
@@ -833,10 +986,8 @@ class _Stepper extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: theme.primaryText)),
         ),
-        btn(
-            quantity > 1 ? Icons.remove_rounded : Icons.delete_outline_rounded,
-            quantity > 1 ? 'Moins' : 'Retirer',
-            onMinus,
+        btn(quantity > 1 ? Icons.remove_rounded : Icons.delete_outline_rounded,
+            quantity > 1 ? 'Moins' : 'Retirer', onMinus,
             color: quantity > 1 ? _red : theme.secondaryText),
       ],
     );
@@ -964,8 +1115,7 @@ class _PayBar extends StatelessWidget {
                   // Toujours cliquable : le client est guidé (quartier…).
                   onPressed: busy ? null : onPay,
                   style: FilledButton.styleFrom(
-                    backgroundColor:
-                        ready ? _red : _red.withValues(alpha: 0.6),
+                    backgroundColor: ready ? _red : _red.withValues(alpha: 0.6),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                   ),

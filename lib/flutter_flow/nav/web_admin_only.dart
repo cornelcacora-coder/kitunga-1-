@@ -1,26 +1,32 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 
-/// Le site web (kitunga.site) ne sert que l'administration : la partie client
-/// est réservée à l'application mobile. Sur le web, toute adresse qui n'est pas
-/// une page d'administration renvoie vers la connexion admin (/admin).
+/// Mode « administration seulement » du site web (voir [kWebAdminOnly]) : la
+/// partie client est réservée à l'application mobile et toute adresse qui
+/// n'est pas une page d'administration renvoie vers la connexion admin
+/// (/admin). Par défaut, le site sert aussi les clients.
 ///
 /// Ne s'applique qu'au web (voir createRouter) : l'application mobile n'est
 /// pas concernée. La page de paiement d'abonnement (abonnement.html) et les
 /// liens commerciaux (/r/…) sont servis par l'hébergement, hors application.
 const kWebAdminHome = '/admin';
 
-/// Aperçu de l'application mobile dans le navigateur, pour le développement :
-/// actif quand on lance l'application en local (`flutter run -d chrome`) ou
-/// avec `--dart-define=KITUNGA_MOBILE=true`. Le site en ligne (compilé en
-/// release sans ce réglage) reste réservé à l'administration.
-const kWebMobilePreview =
-    kDebugMode || bool.fromEnvironment('KITUNGA_MOBILE');
+/// Le site web sert aussi la partie CLIENT (catalogue, panier, commandes…),
+/// comme l'application mobile ; l'administration reste sur /admin.
+///
+/// Pour revenir à un site réservé à l'administration, compiler avec
+/// `--dart-define=KITUNGA_WEB_ADMIN_ONLY=true`.
+const kWebAdminOnly = bool.fromEnvironment('KITUNGA_WEB_ADMIN_ONLY');
+
+/// Vrai quand l'application web affiche la partie client : site public
+/// (réglage par défaut) ou lancement local en développement.
+const kWebMobilePreview = kDebugMode || !kWebAdminOnly;
 
 /// Pages d'administration autorisées sur le web.
 const _webAdminPaths = {
   '/admin',
   '/supervisionDashboard',
   '/commercial',
+  '/partenaires',
   '/gestion',
   '/categories',
   '/publicites',

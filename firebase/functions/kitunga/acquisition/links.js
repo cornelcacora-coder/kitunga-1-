@@ -14,6 +14,7 @@
  */
 const crypto = require("crypto");
 const admin = require("firebase-admin");
+const {publicAppVersion} = require("../app_version");
 const {COLLECTIONS, AcquisitionError, parseReferralCode, installationId,
   toDate} = require("./model");
 
@@ -83,8 +84,14 @@ function escapeHtml(s) {
     ">": "&gt;", "\"": "&quot;", "'": "&#39;"})[ch]);
 }
 
-/** Page pour iPhone et ordinateur : le code à saisir et le lien Play. */
-function landingPage(code) {
+/**
+ * Page pour iPhone et ordinateur : le code à saisir et les liens de
+ * téléchargement (Google Play ; App Store quand son lien est renseigné dans
+ * Settings/app_version, voir app_version.js).
+ */
+function landingPage(code, iosUrl = "") {
+  const appStore = /^https:\/\/[^\s"<>]+$/.test(iosUrl || "") ?
+    `<a href="${escapeHtml(iosUrl)}">Télécharger sur l'App Store</a>` : "";
   const codeBlock = code ? `<p>Votre code commercial :</p>
     <p class="code">${escapeHtml(code)}</p>
     <p class="hint">Saisissez-le lors de votre inscription dans l'application.</p>` : "";
@@ -98,7 +105,7 @@ h1{margin:0 0 8px;font-size:24px}.code{font-size:26px;font-weight:800;letter-spa
 .hint{color:#6b6f76;font-size:14px}a{display:block;margin-top:20px;background:#e51a1a;color:#fff;
 padding:14px;border-radius:12px;text-decoration:none;font-weight:700}</style></head>
 <body><main><h1>Kitunga</h1><p>Boutiques, restaurants et pharmacies près de chez vous.</p>
-${codeBlock}<a href="${PLAY_URL}">Télécharger sur Google Play</a></main></body></html>`;
+${codeBlock}${appStore}<a href="${PLAY_URL}">Télécharger sur Google Play</a></main></body></html>`;
 }
 
 /**
@@ -123,20 +130,29 @@ async function handleReferralClick(req, res, {db, secret,
         const ip = String(req.get("x-forwarded-for") || req.ip || "")
             .split(",")[0].trim();
         const hash = ipHash(ip, secret, now);
+        // Un même téléphone (adresse + modèle) ne compte qu'un clic par code
+        // et par jour : rescanner le QR ne gonfle pas les chiffres.
+        const device = ipHash(`${ip}|${ua}`, secret, now);
         const eventRef = db.collection(COLLECTIONS.events).doc();
         const limitRef = db.doc(`acquisition_limits/click_${hash}_${dayKey(now)}`);
-        const recorded = await db.runTransaction(async (tx) => {
-          const limit = await tx.get(limitRef);
+        const deviceRef = db.doc(
+            `acquisition_limits/clickdev_${device}_${code}_${dayKey(now)}`);
+        const clickId = await db.runTransaction(async (tx) => {
+          const [limit, seen] = await Promise.all([tx.get(limitRef),
+            tx.get(deviceRef)]);
+          // Déjà compté : on garde le même clic pour le suivi de l'installation.
+          if (seen.exists) return seen.get("event_id") || null;
           const count = limit.exists ? limit.get("count") : 0;
-          if (count >= MAX_CLICKS_PER_IP_PER_DAY) return false;
+          if (count >= MAX_CLICKS_PER_IP_PER_DAY) return null;
           tx.set(limitRef, {count: count + 1, day: dayKey(now)}, {merge: true});
+          tx.set(deviceRef, {event_id: eventRef.id, day: dayKey(now)});
           tx.create(eventRef, {type: "click", code, campaign_id: check.campaignId,
             agent_uid: check.agentUid, assignment_id: check.assignmentId,
             platform: android ? "android" : /iphone|ipad/i.test(ua) ? "ios" :
               "other", ip_hash: hash, created_at: ts()});
-          return true;
+          return eventRef.id;
         });
-        if (recorded) target.clickId = eventRef.id;
+        if (clickId) target.clickId = clickId;
       }
     }
   } catch (e) {
@@ -146,7 +162,14 @@ async function handleReferralClick(req, res, {db, secret,
   if (android) {
     res.redirect(302, playStoreUrl(target.code, target.clickId));
   } else {
-    res.status(200).type("html").send(landingPage(target.code));
+    // iPhone et ordinateur : page avec le code et les deux boutiques.
+    let iosUrl = "";
+    try {
+      iosUrl = (await publicAppVersion({db})).ios.url;
+    } catch (e) {
+      console.error("Lien App Store :", e);
+    }
+    res.status(200).type("html").send(landingPage(target.code, iosUrl));
   }
 }
 
@@ -180,7 +203,7 @@ async function recordTouch({db, uid, data, clock = () => new Date()}) {
         sameCode: touch.get("code") === code};
     }
     const role = caller.exists ? caller.get("role") : null;
-    if (["Commercial", "Admin", "Seller", "Deliver"].includes(role)) {
+    if (["Commercial", "Partner", "Admin", "Seller", "Deliver"].includes(role)) {
       return {accepted: false, reason: "not_a_client"};
     }
     if ((limit.exists ? limit.get("count") : 0) >= MAX_TOUCHES_PER_ACCOUNT) {

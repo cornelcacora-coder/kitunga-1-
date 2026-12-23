@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 
 import '/noc/ui/admin_kit.dart' show AdminColors;
 
+import '/auth/firebase_auth/auth_util.dart' show currentUserDocument;
 import '/backend/server_payment.dart';
+import '/flutter_flow/flutter_flow_util.dart' show valueOrDefault;
 
 /// Éléments communs de l'interface admin du module commercial : appels au
 /// serveur, libellés, dates (heure de Brazzaville) et composants visuels.
@@ -20,10 +22,15 @@ Color get kSalesSurface => AdminColors.page;
 
 /// Remplace le serveur dans les tests d'interface (données fictives).
 @visibleForTesting
-Future<Map<String, dynamic>> Function(String function, Map<String, dynamic> data)?
-    salesBackendOverride;
+Future<Map<String, dynamic>> Function(
+    String function, Map<String, dynamic> data)? salesBackendOverride;
 
-/// Lecture (fonction kitungaSalesAdminQuery, réservée à l'admin).
+/// Compte « Partenaire » : suivi en lecture seule, aucune action possible
+/// (le serveur refuse de toute façon ; l'interface masque les boutons).
+bool get salesReadOnly =>
+    valueOrDefault(currentUserDocument?.role, '') == 'Partner';
+
+/// Lecture (fonction kitungaSalesAdminQuery : admin et partenaires).
 Future<Map<String, dynamic>> salesQuery(String view,
         [Map<String, dynamic> extra = const {}]) =>
     salesCall('kitungaSalesAdminQuery', {'view': view, ...extra});
@@ -41,8 +48,7 @@ List<Map<String, dynamic>> listOf(dynamic v) => (v as List? ?? const [])
 
 // ── Formats ──────────────────────────────────────────────────────────────
 
-String fcfa(num? v) =>
-    '${NumberFormat.decimalPattern('fr').format(v ?? 0)} F';
+String fcfa(num? v) => '${NumberFormat.decimalPattern('fr').format(v ?? 0)} F';
 
 /// Date ISO affichée à l'heure de Brazzaville (UTC+1).
 String dateFr(String? iso, {bool withTime = false}) {
@@ -163,6 +169,7 @@ const kOfferedPlans = ['quarterly', 'semester', 'annual'];
 
 String payoutMethodLabel(Map? m) {
   if (m == null) return 'Aucun moyen de paiement';
+  if (m['type'] == 'hidden') return 'Coordonnées de paiement masquées';
   if (m['type'] == 'mobile_money') {
     return '${m['operator'] ?? 'MoMo'} Money · ${m['phone'] ?? ''}';
   }
@@ -247,8 +254,8 @@ class StatusChip extends StatelessWidget {
 TextStyle salesTitle([double size = 16.0]) => GoogleFonts.poppins(
     color: kSalesInk, fontSize: size, fontWeight: FontWeight.w600);
 
-TextStyle salesBody({Color? color, double size = 13.0}) =>
-    GoogleFonts.poppins(color: color ?? kSalesMuted, fontSize: size, height: 1.4);
+TextStyle salesBody({Color? color, double size = 13.0}) => GoogleFonts.poppins(
+    color: color ?? kSalesMuted, fontSize: size, height: 1.4);
 
 /// Chargement, erreur et liste vide pour une lecture du serveur.
 class SalesLoader extends StatelessWidget {
@@ -279,7 +286,8 @@ class SalesLoader extends StatelessWidget {
             icon: Icons.cloud_off_rounded,
             title: 'Chargement impossible',
             text: '${snap.error}',
-            action: TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+            action:
+                TextButton(onPressed: onRetry, child: const Text('Réessayer')),
           );
         }
         return builder(snap.data!);
@@ -290,7 +298,11 @@ class SalesLoader extends StatelessWidget {
 
 class SalesEmpty extends StatelessWidget {
   const SalesEmpty(
-      {super.key, required this.icon, required this.title, this.text, this.action});
+      {super.key,
+      required this.icon,
+      required this.title,
+      this.text,
+      this.action});
 
   final IconData icon;
   final String title;
@@ -345,7 +357,10 @@ Future<String?> askText(BuildContext context, String title,
 /// La fenêtre garde son champ jusqu'à sa disparition complète.
 class _TextDialog extends StatefulWidget {
   const _TextDialog(
-      {required this.title, required this.label, required this.required, this.hint});
+      {required this.title,
+      required this.label,
+      required this.required,
+      this.hint});
 
   final String title;
   final String label;
@@ -385,7 +400,8 @@ class _TextDialogState extends State<_TextDialog> {
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler')),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: kSalesRed),
           onPressed: () {
@@ -404,11 +420,31 @@ class _TextDialogState extends State<_TextDialog> {
 }
 
 /// Champ de formulaire au style Kitunga.
+/// Texte saisi dans un champ : toujours foncé et lisible, quel que soit le
+/// thème de la page ou de la fenêtre qui l'affiche.
+TextStyle salesFieldStyle() => GoogleFonts.poppins(
+    color: AdminColors.ink,
+    fontSize: 14.5,
+    fontWeight: FontWeight.w500,
+    height: 1.3);
+
 InputDecoration salesInput(String label, {String? hint, String? helper}) =>
     InputDecoration(
       labelText: label,
       hintText: hint,
       helperText: helper,
+      labelStyle: GoogleFonts.poppins(
+          color: AdminColors.text, fontSize: 13.5, fontWeight: FontWeight.w500),
+      floatingLabelStyle: GoogleFonts.poppins(
+          color: AdminColors.text, fontSize: 13.5, fontWeight: FontWeight.w600),
+      hintStyle: GoogleFonts.poppins(
+          color: AdminColors.muted,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w400),
+      helperStyle: GoogleFonts.poppins(
+          color: AdminColors.muted,
+          fontSize: 12.0,
+          fontWeight: FontWeight.w400),
       helperMaxLines: 3,
       filled: true,
       fillColor: AdminColors.surfaceAlt,

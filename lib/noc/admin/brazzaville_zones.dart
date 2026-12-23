@@ -67,6 +67,71 @@ const Map<String, LatLng> kBrazzavilleZones = {
   'Nganga-Lingolo': LatLng(-4.3700, 15.1700),
 };
 
+const kPointeNoireCenter = LatLng(-4.7761, 11.8635);
+
+/// Quartiers de Pointe-Noire (centres approximatifs, comme ci-dessus). Doit
+/// rester identique à firebase/functions/kitunga/cities.js.
+const Map<String, LatLng> kPointeNoireZones = {
+  // Zone à 1 000 F (centre)
+  'Pointe-Noire Centre': LatLng(-4.7790, 11.8630),
+  'Mpita': LatLng(-4.7700, 11.8520),
+  'Rex': LatLng(-4.7780, 11.8590),
+  'Mbota': LatLng(-4.7870, 11.8590),
+  'Songolo': LatLng(-4.7810, 11.8580),
+  'Tié-Tié': LatLng(-4.7840, 11.8700),
+  'Fond Tié-Tié': LatLng(-4.7890, 11.8660),
+  'Foire': LatLng(-4.7960, 11.8640),
+  'Mvou-Mvou': LatLng(-4.7950, 11.8700),
+  'Lumumba': LatLng(-4.7650, 11.8700),
+  // Zone à 1 500 F
+  'Loandjili': LatLng(-4.7600, 11.8800),
+  'Mongo-Mpoukou': LatLng(-4.7500, 11.8700),
+  'Mongo-Kamba': LatLng(-4.7450, 11.8650),
+  'Siafoumou': LatLng(-4.7550, 11.8850),
+  'Tchimbamba': LatLng(-4.8000, 11.8800),
+  'Aéroport': LatLng(-4.8160, 11.8870),
+  // Zone à 2 000 F (périphérie)
+  'Ngoyo': LatLng(-4.7250, 11.8350),
+  'Vindoulou': LatLng(-4.7150, 11.8450),
+  'Côte Matève': LatLng(-4.8100, 11.8400),
+};
+
+const kCityBrazzaville = 'Brazzaville';
+const kCityPointeNoire = 'Pointe-Noire';
+
+/// Villes desservies, dans l'ordre d'affichage (les deux premières mises en
+/// avant). Il n'y a pas de champ « ville » en base : elle se déduit du
+/// quartier (voir [cityOfZone]).
+const kCities = [kCityBrazzaville, kCityPointeNoire];
+
+/// Tous les quartiers, Brazzaville puis Pointe-Noire.
+const Map<String, LatLng> kAllZones = {
+  ...kBrazzavilleZones,
+  ...kPointeNoireZones,
+};
+
+/// Ville d'un quartier, ou null si le quartier est vide ou inconnu.
+String? cityOfZone(String? zone) {
+  if (zone == null) return null;
+  if (kPointeNoireZones.containsKey(zone)) return kCityPointeNoire;
+  if (kBrazzavilleZones.containsKey(zone)) return kCityBrazzaville;
+  return null;
+}
+
+/// Quartiers d'une ville, triés par nom.
+List<String> zonesOfCity(String? city) {
+  final zones = switch (city) {
+    kCityPointeNoire => kPointeNoireZones,
+    kCityBrazzaville => kBrazzavilleZones,
+    _ => kAllZones,
+  };
+  return zones.keys.toList()..sort();
+}
+
+/// Centre d'une ville (Brazzaville par défaut).
+LatLng cityCenter(String? city) =>
+    city == kCityPointeNoire ? kPointeNoireCenter : kBrazzavilleCenter;
+
 /// Nom comparable : minuscules, sans accents ni ponctuation.
 String zoneKey(String v) => v
     .toLowerCase()
@@ -79,7 +144,7 @@ String zoneKey(String v) => v
     .replaceAll(RegExp('[^a-z0-9]'), '');
 
 final Map<String, ({String name, LatLng point})> _byKey = {
-  for (final e in kBrazzavilleZones.entries)
+  for (final e in kAllZones.entries)
     zoneKey(e.key): (name: e.key, point: e.value),
 };
 

@@ -205,6 +205,27 @@ async function adminSendReminder({db, messaging, uid, data, now = new Date()}) {
   return res;
 }
 
-module.exports = {notifyUsers, saveFcmToken, myNotifications,
+/**
+ * Prévient un commercial qu'une personne vient de s'inscrire avec son code.
+ * Seules les attributions confirmées comptent (pas l'auto-parrainage ni les
+ * doublons). Aucune donnée personnelle du client n'est communiquée.
+ */
+async function notifyAgentOfSignup({db, messaging, attribution}) {
+  if (!attribution || attribution.status !== "confirmed" ||
+    !attribution.agent_uid) {
+    return {sent: 0};
+  }
+  const agent = await db.doc(`User/${attribution.agent_uid}`).get();
+  if (!agent.exists || agent.get("role") !== "Commercial") return {sent: 0};
+  const code = text(attribution.code, 40);
+  return notifyUsers({db, messaging, users: [agent],
+    title: "Nouvelle inscription",
+    body: code ? `Une personne vient de s'inscrire avec votre code ${code}.` :
+      "Une personne vient de s'inscrire avec votre code.",
+    kind: "sales_signup", data: {code}});
+}
+
+module.exports = {notifyUsers, notifyAgentOfSignup, saveFcmToken,
+  myNotifications,
   markNotificationsRead, subscriptionReminders, adminSendReminder,
   subscriptionState};

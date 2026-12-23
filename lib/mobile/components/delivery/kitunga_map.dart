@@ -12,8 +12,9 @@ import 'package:latlong2/latlong.dart' as ll;
 /// Carte de l'application mobile (client et livreur).
 ///
 /// - Android avec une clé Google Maps dans l'application
-///   (android/local.properties : MAPS_API_KEY=…) : carte Google Maps.
-/// - Sinon (clé absente, iOS, tests) : carte OpenStreetMap, comme avant.
+///   (android/local.properties : MAPS_API_KEY=…), ou iPhone (clé dans
+///   AppDelegate.swift), ou web (clé dans web/index.html) : Google Maps.
+/// - Sinon (clé absente, tests) : carte OpenStreetMap, comme avant.
 ///   Rien ne casse si la clé manque : la carte reste affichée.
 ///
 /// Comportement commun :
@@ -77,10 +78,15 @@ bool kitungaMapShowTiles = true;
 const _channel = MethodChannel('site.kitunga.app/config');
 Future<bool>? _googleMaps;
 
-/// Vrai si l'application Android contient une clé Google Maps.
+/// Vrai si l'application (Android, iPhone ou web) a une clé Google Maps.
 Future<bool> kitungaGoogleMapsAvailable() {
   if (kitungaGoogleMapsOverride != null) return kitungaGoogleMapsOverride!();
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+  // Web : l'API JavaScript Google Maps est chargée par web/index.html (clé
+  // restreinte aux adresses du site dans Google Cloud).
+  if (kIsWeb) return Future.value(true);
+  // iPhone : la clé est fournie par AppDelegate.swift.
+  if (defaultTargetPlatform == TargetPlatform.iOS) return Future.value(true);
+  if (defaultTargetPlatform != TargetPlatform.android) {
     return Future.value(false);
   }
   return _googleMaps ??= _channel

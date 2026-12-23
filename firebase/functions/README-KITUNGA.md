@@ -131,3 +131,42 @@ réservées à l'admin et journalisées dans `audit_logs` :
 
 Images : envoyées par l'interface dans le dossier Storage de l'admin ; le
 serveur n'accepte que des adresses Firebase Storage ou `asset:assets/…`.
+
+## Villes (Brazzaville, Pointe-Noire) — kitunga/cities.js
+
+Il n'y a pas de champ « ville » en base : la ville se déduit du quartier
+(`shop_zone` du commerce, `delivery_zone` de la commande). Les quartiers de
+Pointe-Noire sont dans `cities.js` (positions approximatives à corriger si
+besoin, avec le même changement dans `lib/noc/admin/brazzaville_zones.dart`).
+Le serveur refuse une commande dont le commerce et le quartier de livraison
+sont dans deux villes différentes.
+
+Ajouter une ville : ses quartiers dans `cities.js` (avec cadre GPS dans
+`BOUNDS`), puis la même liste côté application (`kCities`, `zonesOfCity`).
+
+## Notification de mise à jour — kitunga/app_version.js
+
+L'application compare sa version à celles du document Firestore
+`Settings/app_version` (fonction publique `kitungaAppVersion`) :
+
+| Champ | Rôle |
+|---|---|
+| `android_latest`, `ios_latest` | dernière version publiée (ex. `2.1.0`) : « Nouvelle version disponible » |
+| `android_min`, `ios_min` | version minimale : en dessous, mise à jour exigée |
+| `android_url` | lien Google Play (par défaut la fiche Kitunga) |
+| `ios_url` | lien App Store (par défaut : `https://apps.apple.com/us/app/kitunga/id6837400352`) |
+| `message` | texte affiché au client (facultatif) |
+
+À chaque publication d'une version sur les boutiques, mettre à jour
+`*_latest`. Sans `*_latest`, aucune notification. `ios_url` sert aussi à la
+page des liens commerciaux (`/r/{code}`) et donc aux QR codes.
+
+## Compte « Partenaire » (suivi du module commercial)
+
+Rôle `Partner` : accès **en lecture seule** à tout le module commercial
+(commerciaux, campagnes, commissions, versements, journal). Créé par un admin
+dans *Module commercial › Partenaires* (fonctions `kitungaCreateSalesPartner`,
+`kitungaListSalesPartners`, `kitungaSetSalesPartnerStatus`). Le partenaire se
+connecte sur `/admin` et n'arrive que sur le module commercial ; ses
+coordonnées de paiement vues sont masquées ; l'admin peut suspendre le compte
+(motif obligatoire). Toutes les actions sont tracées dans `audit_logs`.

@@ -218,9 +218,9 @@ async function setAccountStatus({db, auth, uid, data}) {
   const u = await ref.get();
   if (!u.exists) throw new AcquisitionError("not-found", "Compte introuvable.");
   const role = u.get("role") || "User";
-  if (role === "Commercial") {
+  if (role === "Commercial" || role === "Partner") {
     throw new AcquisitionError("failed-precondition",
-        "Les commerciaux se gèrent dans le module commercial.");
+        "Les commerciaux et partenaires se gèrent dans le module commercial.");
   }
   if (!SUSPENDABLE.includes(role)) {
     throw new AcquisitionError("failed-precondition",

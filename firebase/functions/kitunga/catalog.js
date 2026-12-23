@@ -388,6 +388,7 @@ async function listPartners(db, data) {
       businessCover: u.Business_cover || "", verified: u.verified === true,
       accountStatus: u.account_status || "active",
       accountStatusReason: u.account_status_reason || null,
+      partnerUid: u.partner_uid || null,
       createdAt: iso(u.created_time),
       cuisines: Array.isArray(u.cuisines) ? u.cuisines : [],
       products: role === "Seller" ? counts[i].data().count : null};

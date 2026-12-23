@@ -17,7 +17,7 @@ import '/mobile/components/delivery/kitunga_delivery.dart'
 import '/mobile/components/delivery/kitunga_live_tracking.dart';
 import '/mobile/components/delivery/kitunga_map.dart';
 import '/noc/admin/brazzaville_zones.dart'
-    show kBrazzavilleCenter, kBrazzavilleZones;
+    show kBrazzavilleCenter, kAllZones;
 import 'kitunga_deliverer_home.dart';
 import 'kitunga_deliverer_pro.dart' show proCall;
 
@@ -431,11 +431,11 @@ class _KitungaDelivererMapState extends State<KitungaDelivererMap> {
               if (pickup) {
                 final shop = '${o.snapshotData['shop_zone'] ?? ''}';
                 return exactPointOf(o.snapshotData['shop_point']) ??
-                    kBrazzavilleZones[shop] ??
-                    kBrazzavilleZones[o.deliveryZone];
+                    kAllZones[shop] ??
+                    kAllZones[o.deliveryZone];
               }
               return exactPointOf(o.snapshotData['delivery_point']) ??
-                  kBrazzavilleZones[o.deliveryZone];
+                  kAllZones[o.deliveryZone];
             }
 
             final markers = <KitungaMapMarker>[
@@ -475,7 +475,10 @@ class _KitungaDelivererMapState extends State<KitungaDelivererMap> {
                       ? Container(color: theme.alternate)
                       : KitungaMapView(
                           controller: _map,
-                          initialCenter: _me ?? kBrazzavilleCenter,
+                          initialCenter: _me ??
+                              (markers.isNotEmpty
+                                  ? markers.first.point
+                                  : kBrazzavilleCenter),
                           initialZoom: 12.5,
                           markers: markers,
                         ),

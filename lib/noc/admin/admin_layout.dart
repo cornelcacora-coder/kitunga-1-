@@ -44,6 +44,7 @@ class AdminPaths {
   static const clients = '/clients';
   static const ops = '/gestion';
   static const sales = '/commercial';
+  static const partners = '/partenaires';
   static const orders = '/commandes';
   static const deliveries = '/livraisons';
   static const zones = '/zones';
@@ -98,6 +99,9 @@ const List<AdminNavGroup> kAdminMenu = [
         path: AdminPaths.sellers),
     AdminNavItem('delivers', 'Livreurs', Icons.two_wheeler_rounded,
         path: AdminPaths.delivers),
+    AdminNavItem('partners', 'Suivi des partenaires',
+        Icons.handshake_outlined,
+        path: AdminPaths.partners),
   ]),
   const AdminNavGroup('Clients', Icons.people_alt_rounded, [
     AdminNavItem('clients', 'Clients', Icons.person_rounded,
@@ -115,8 +119,21 @@ const List<AdminNavGroup> kAdminMenu = [
 ];
 
 /// Toutes les entrées, pour la recherche de page.
-List<AdminNavItem> get kAdminNavItems =>
-    [kDashboardItem, for (final g in kAdminMenu) ...g.items];
+List<AdminNavItem> get kAdminNavItems => adminIsPartner
+    ? [for (final g in kAdminMenu) ...g.items.where((i) => i.key == 'sales')]
+    : [kDashboardItem, for (final g in kAdminMenu) ...g.items];
+
+/// Compte « Partenaire » : accès en lecture au seul module commercial.
+bool get adminIsPartner {
+  try {
+    return valueOrDefault(currentUserDocument?.role, '') == 'Partner';
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Intitulé du rôle affiché sous le nom.
+String get adminRoleLabel => adminIsPartner ? 'Partenaire' : 'Administrateur';
 
 /// Ouvre une entrée du menu : une page (adresse) ou un panneau.
 void openAdminItem(BuildContext context, AdminNavItem item,
@@ -240,16 +257,18 @@ class _KitungaAdminSidebarState extends State<KitungaAdminSidebar> {
                     collapsed ? 14.0 : 14.0, 16.0, collapsed ? 14.0 : 14.0, 8.0),
                 children: [
                   if (!collapsed) _caption('NAVIGATION'),
-                  _NavTile(
-                    item: kDashboardItem,
-                    selected: current == 'dashboard',
-                    collapsed: collapsed,
-                    onTap: () =>
-                        openAdminItem(context, kDashboardItem, current: current),
-                  ),
-                  const SizedBox(height: 10.0),
+                  if (!adminIsPartner) ...[
+                    _NavTile(
+                      item: kDashboardItem,
+                      selected: current == 'dashboard',
+                      collapsed: collapsed,
+                      onTap: () => openAdminItem(context, kDashboardItem,
+                          current: current),
+                    ),
+                    const SizedBox(height: 10.0),
+                  ],
                   if (!collapsed) _caption('MODULES'),
-                  for (final g in kAdminMenu)
+                  for (final g in _visibleGroups())
                     _NavGroup(
                       group: g,
                       current: current,
@@ -264,6 +283,17 @@ class _KitungaAdminSidebarState extends State<KitungaAdminSidebar> {
         );
       },
     );
+  }
+
+  /// Un partenaire ne voit que le module commercial.
+  List<AdminNavGroup> _visibleGroups() {
+    if (!adminIsPartner) return kAdminMenu;
+    return [
+      for (final g in kAdminMenu)
+        if (g.items.any((i) => i.key == 'sales'))
+          AdminNavGroup(g.label, g.icon,
+              g.items.where((i) => i.key == 'sales').toList()),
+    ];
   }
 
   Widget _caption(String text) => Padding(
@@ -394,7 +424,7 @@ class _KitungaAdminSidebarState extends State<KitungaAdminSidebar> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AdminText.strong(color: Colors.white, size: 13.5)),
-                Text('Administrateur',
+                Text(adminRoleLabel,
                     style: AdminText.label(color: _Side.dim, size: 12.0)),
               ],
             ),
@@ -1024,7 +1054,7 @@ class _AccountMenu extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(name, style: AdminText.strong()),
-              Text('Administrateur', style: AdminText.label(size: 12.0)),
+              Text(adminRoleLabel, style: AdminText.label(size: 12.0)),
             ],
           ),
         ),
@@ -1074,7 +1104,7 @@ class _AccountMenu extends StatelessWidget {
               children: [
                 Text('Bonjour, ${name.split(' ').first}',
                     style: AdminText.strong()),
-                Text('Administrateur', style: AdminText.label(size: 12.0)),
+                Text(adminRoleLabel, style: AdminText.label(size: 12.0)),
               ],
             ),
             const SizedBox(width: 10.0),

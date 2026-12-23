@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
+import '/backend/kitunga_notifications.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import '/noc/sales/sales_common.dart';
@@ -128,7 +129,7 @@ class _SalesHomeWidgetState extends State<SalesHomeWidget> {
             ),
           ),
         for (final a in assignments) ...[
-          _campaignCard(a),
+          _campaignCard(a, (profile['displayName'] as String?) ?? ''),
           const SizedBox(height: 14.0),
         ],
         Wrap(
@@ -230,7 +231,7 @@ class _SalesHomeWidgetState extends State<SalesHomeWidget> {
     );
   }
 
-  Widget _campaignCard(Map<String, dynamic> a) {
+  Widget _campaignCard(Map<String, dynamic> a, String agentName) {
     final link = a['link'] as String;
     return SalesCard(
       child: Column(
@@ -245,8 +246,23 @@ class _SalesHomeWidgetState extends State<SalesHomeWidget> {
                 size: box.maxWidth.clamp(160.0, 240.0) - 32.0),
           ),
           const SizedBox(height: 8.0),
-          Text('Faites scanner ce QR code, ou partagez votre lien.',
-              textAlign: TextAlign.center, style: salesBody()),
+          Text(
+              'Faites scanner ce QR code (Android et iPhone), ou partagez '
+              'votre lien.',
+              textAlign: TextAlign.center,
+              style: salesBody()),
+          const SizedBox(height: 8.0),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+                backgroundColor: kSalesRed,
+                minimumSize: const Size.fromHeight(46.0)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => KitungaQrPrintPage(
+                  code: a['referralCode'] as String, agentName: agentName),
+            )),
+            icon: const Icon(Icons.print_rounded),
+            label: const Text('QR à imprimer (T-shirt)'),
+          ),
           const SizedBox(height: 8.0),
           OutlinedButton.icon(
             onPressed: () {
@@ -313,7 +329,15 @@ class _SalesHomeWidgetState extends State<SalesHomeWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Image.asset('assets/logo/kitunga_logo_white.png', height: 52.0),
+              Row(
+                children: [
+                  Image.asset('assets/logo/kitunga_logo_white.png',
+                      height: 52.0),
+                  const Spacer(),
+                  // Nouvelles inscriptions : cloche et notification push.
+                  const KitungaNotificationBell(size: 44),
+                ],
+              ),
               const SizedBox(height: 14.0),
               Text('ESPACE COMMERCIAL',
                   style: GoogleFonts.poppins(

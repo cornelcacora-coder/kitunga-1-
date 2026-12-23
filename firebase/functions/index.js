@@ -161,6 +161,27 @@ exports.kitungaSetSalesAgentStatus = acquisitionCallable((data, uid) =>
   agents.setSalesAgentStatus({db: admin.firestore(), auth: admin.auth(), uid,
     data}));
 
+// Partenaires : comptes de suivi en lecture seule du module commercial.
+const salesPartners = require("./kitunga/acquisition/sales_partners");
+
+exports.kitungaCreateSalesPartner = acquisitionCallable((data, uid) =>
+  salesPartners.createSalesPartner({db: admin.firestore(), auth: admin.auth(),
+    uid, data}));
+exports.kitungaListSalesPartners = acquisitionCallable((data, uid) =>
+  salesPartners.listSalesPartners({db: admin.firestore(), uid}));
+exports.kitungaSetSalesPartnerStatus = acquisitionCallable((data, uid) =>
+  salesPartners.setSalesPartnerStatus({db: admin.firestore(),
+    auth: admin.auth(), uid, data}));
+/** Rattachement d'un commercial ou livreur à un partenaire (admin). */
+exports.kitungaAssignToPartner = acquisitionCallable((data, uid) =>
+  salesPartners.assignToPartner({db: admin.firestore(), uid, data}));
+/** Espace du partenaire : son équipe, suspension / réactivation. */
+exports.kitungaPartnerTeam = acquisitionCallable((data, uid) =>
+  salesPartners.partnerTeam({db: admin.firestore(), uid}));
+exports.kitungaPartnerSetMemberStatus = acquisitionCallable((data, uid) =>
+  salesPartners.partnerSetMemberStatus({db: admin.firestore(),
+    auth: admin.auth(), uid, data}));
+
 const campaigns = require("./kitunga/acquisition/campaigns");
 const campaignCall = (name) => acquisitionCallable((data, uid) =>
   campaigns[name]({db: admin.firestore(), uid, data}));
@@ -236,8 +257,18 @@ exports.kitungaOnSubscriptionPaid = functions.region("us-west1")
 /** Nouvelle attribution : commission d'activation si déjà attestée. */
 exports.kitungaOnAttributionCreated = functions.region("us-west1")
     .firestore.document("acquisition_attributions/{clientUid}")
-    .onCreate((snap, context) => commissions.tryActivationCommission({
-      db: admin.firestore(), clientUid: context.params.clientUid}));
+    .onCreate(async (snap, context) => {
+      // Prévenir le commercial : sans jamais bloquer la commission.
+      try {
+        await require("./kitunga/notifications").notifyAgentOfSignup({
+          db: admin.firestore(), messaging: admin.messaging(),
+          attribution: snap.data()});
+      } catch (e) {
+        console.error("Notification commercial", e);
+      }
+      return commissions.tryActivationCommission({
+        db: admin.firestore(), clientUid: context.params.clientUid});
+    });
 
 /** Activation devenue vérifiée : commission d'activation des clients liés. */
 exports.kitungaOnActivationVerified = functions.region("us-west1")
@@ -389,6 +420,13 @@ exports.kitungaSetSellerBannerActive = acquisitionCallable((data, uid) =>
   banners.setSellerBannerActive({db: admin.firestore(), uid, data}));
 exports.kitungaDeleteSellerBanner = acquisitionCallable((data, uid) =>
   banners.deleteSellerBanner({db: admin.firestore(), uid, data}));
+
+// ── Version de l'application (notification de mise à jour) ──────────────
+const appVersion = require("./kitunga/app_version");
+
+/** Dernières versions publiées, lues par l'application (sans connexion). */
+exports.kitungaAppVersion = acquisitionCallable(() =>
+  appVersion.publicAppVersion({db: admin.firestore()}));
 
 // ── Ordonnances (pharmacies) ─────────────────────────────────────────────
 const prescriptions = require("./kitunga/prescriptions");

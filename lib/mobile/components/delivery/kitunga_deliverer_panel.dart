@@ -8,7 +8,7 @@ import '/backend/server_payment.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/mobile/components/messaging/kitunga_messages.dart' show openOrderChat;
-import '/noc/admin/brazzaville_zones.dart' show kBrazzavilleZones;
+import '/noc/admin/brazzaville_zones.dart' show kAllZones;
 
 /// Livreurs et contacts autour d'une commande :
 /// - panneau du livreur : « En service » / « Hors service » et quartiers
@@ -48,7 +48,7 @@ const _green = Color(0xFF17A35B);
 const _whatsappGreen = Color(0xFF25D366);
 
 /// Quartiers de livraison (mêmes noms que ceux choisis par le client).
-List<String> get kDeliveryZones => kBrazzavilleZones.keys.toList();
+List<String> get kDeliveryZones => kAllZones.keys.toList();
 
 /// Le livreur couvre-t-il ce quartier ? (aucun quartier choisi = tous)
 bool delivererCovers(List<String> zones, String zone) =>
