@@ -1,4 +1,5 @@
 import '/mobile/main_app/search/kitunga_filters.dart';
+import 'kitunga_hlist.dart';
 import '/mobile/components/product_browser/kitunga_product_browser.dart';
 import '/backend/backend.dart';
 import '/backend/kitunga_categories.dart';
@@ -564,19 +565,17 @@ class _KitungaHomeProductsState extends State<KitungaHomeProducts> {
           padding: const EdgeInsets.only(top: 18.0),
           child: KitungaSectionHeader(title: title, onMore: onSeeAll),
         ),
-        SizedBox(
+        kitungaHList(
+          context,
           height: KitungaProductCard.gridExtent,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            itemCount: list.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12.0),
-            itemBuilder: (context, i) => SizedBox(
-              width: 168.0,
-              child: KitungaProductCard(
-                product: list[i],
-                onTap: () => openKitungaProduct(context, list[i]),
-              ),
+          count: list.length,
+          gap: 12.0,
+          maxWide: 12,
+          itemBuilder: (context, i) => SizedBox(
+            width: 168.0,
+            child: KitungaProductCard(
+              product: list[i],
+              onTap: () => openKitungaProduct(context, list[i]),
             ),
           ),
         ),

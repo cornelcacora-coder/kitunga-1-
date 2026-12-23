@@ -16,6 +16,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'kitunga_hlist.dart';
+import '/flutter_flow/nav/kitunga_web_frame.dart' show kitungaWide;
 
 /// Accueil des clients et des visiteurs fidèle à la maquette Kitunga.
 class BuyerHomeView extends StatefulWidget {
@@ -325,15 +327,13 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
           ),
         )
       else
-        SizedBox(
+        kitungaHList(
+          context,
           height: 236.0,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            itemCount: nearby.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14.0),
-            itemBuilder: (context, i) => _shopCard(theme, nearby[i]),
-          ),
+          count: nearby.length,
+          gap: 14.0,
+          maxWide: 10,
+          itemBuilder: (context, i) => _shopCard(theme, nearby[i]),
         ),
     ];
   }
@@ -681,7 +681,10 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
 
           // Logo Kitunga centré avec chariot et slogan
           Flexible(
-            child: Padding(
+            // Ordinateur : le logo est déjà dans la barre du haut.
+            child: kitungaWide(context)
+                ? const SizedBox.shrink()
+                : Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1376,15 +1379,13 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
     if (shops.isEmpty) return [];
     return [
       _sectionHeader(title, onSeeAll: () => _openCategory(category)),
-      SizedBox(
+      kitungaHList(
+        context,
         height: 236.0,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20.0),
-          itemCount: shops.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14.0),
-          itemBuilder: (context, i) => _shopCard(theme, shops[i]),
-        ),
+        count: shops.length,
+        gap: 14.0,
+        maxWide: 10,
+        itemBuilder: (context, i) => _shopCard(theme, shops[i]),
       ),
     ];
   }

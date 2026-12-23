@@ -19,6 +19,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import 'flutter_flow/flutter_flow_util.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'flutter_flow/nav/nav.dart';
+import 'flutter_flow/nav/kitunga_web_frame.dart';
 import 'index.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:rxdart/rxdart.dart';
@@ -157,7 +158,14 @@ class _MyAppState extends State<MyApp> {
         final user = (mq.textScaler.scale(100) / 100).clamp(0.8, 1.3);
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(user * 0.92)),
-          child: child!,
+          // Site web : contenu centré à largeur lisible sur grand écran.
+          child: ListenableBuilder(
+            listenable: _router.routerDelegate,
+            builder: (context, _) => KitungaWebFrame(
+              path: _router.routerDelegate.currentConfiguration.uri.path,
+              child: child!,
+            ),
+          ),
         );
       },
     );
@@ -233,6 +241,93 @@ class _NavBarPageState extends State<NavBarPage> {
               ),
             ]);
           });
+
+  /// Ordinateur et grande tablette : navigation en haut de la page.
+  Widget _buildDesktopBar(BuildContext context,
+      List<(String, String, IconData, IconData)> items, int currentIndex) {
+    final theme = FlutterFlowTheme.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: dark ? const Color(0xFF101418) : theme.secondaryBackground,
+      elevation: 2,
+      shadowColor: Colors.black26,
+      child: SizedBox(
+        height: 64,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Row(children: [
+            InkWell(
+              onTap: () => safeSetState(() {
+                _currentPage = null;
+                _currentPageName = 'Home';
+              }),
+              child: Row(children: [
+                Image.asset('assets/logo/kitunga_logo.png',
+                    width: 36, height: 36, fit: BoxFit.contain),
+                const SizedBox(width: 10),
+                Text('KITUNGA',
+                    style: GoogleFonts.poppins(
+                        color: const Color(0xFFE51A1A),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6)),
+              ]),
+            ),
+            const Spacer(),
+            for (var i = 0; i < items.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: _desktopNavItem(
+                  label: items[i].$2,
+                  icon: i == currentIndex ? items[i].$3 : items[i].$4,
+                  selected: i == currentIndex,
+                  cartBadge: items[i].$1 == 'Cart',
+                  dark: dark,
+                  onTap: () => safeSetState(() {
+                    _currentPage = null;
+                    _currentPageName = items[i].$1;
+                  }),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _desktopNavItem({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required bool cartBadge,
+    required bool dark,
+    required VoidCallback onTap,
+  }) {
+    const red = Color(0xFFE51A1A);
+    final ink = dark ? Colors.white : const Color(0xFF1E242B);
+    return Material(
+      color: selected ? red : Colors.transparent,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _withBadge(
+                Icon(icon, size: 20, color: selected ? Colors.white : ink),
+                cartBadge),
+            const SizedBox(width: 8),
+            Text(label,
+                style: GoogleFonts.poppins(
+                    color: selected ? Colors.white : ink,
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+          ]),
+        ),
+      ),
+    );
+  }
 
   Widget _buildNavItem({
     required BuildContext context,
@@ -368,15 +463,18 @@ class _NavBarPageState extends State<NavBarPage> {
     final keys = items.map((i) => i.$1).toList();
     final currentIndex = keys.indexOf(_currentPageName);
 
+    final wide = kitungaWide(context);
+    final page = _currentPage ?? tabs[_currentPageName] ?? tabs['Home']!;
     return Scaffold(
       resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,
-      body: _currentPage ?? tabs[_currentPageName] ?? tabs['Home'],
+      body: wide
+          ? Column(children: [
+              _buildDesktopBar(context, items, currentIndex),
+              Expanded(child: page),
+            ])
+          : page,
       bottomNavigationBar: Visibility(
-        visible: responsiveVisibility(
-          context: context,
-          tabletLandscape: false,
-          desktop: false,
-        ),
+        visible: !wide,
         child: Container(
           decoration: BoxDecoration(
             color: FlutterFlowTheme.of(context).secondaryBackground,
