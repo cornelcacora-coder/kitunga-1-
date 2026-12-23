@@ -280,8 +280,15 @@ exports.kitungaOnActivationVerified = functions.region("us-west1")
         (before && before.verified === true)) {
         return null;
       }
-      return commissions.activationCommissionsForInstallation({
-        db: admin.firestore(), installation: context.params.installation});
+      // Prévenir le commercial (sans jamais bloquer les commissions).
+      const notified = require("./kitunga/notifications")
+          .notifyAgentOfInstall({db: admin.firestore(),
+            messaging: admin.messaging(),
+            installation: context.params.installation})
+          .catch((e) => console.error("Notification installation", e));
+      return Promise.all([notified,
+        commissions.activationCommissionsForInstallation({
+          db: admin.firestore(), installation: context.params.installation})]);
     });
 
 const payouts = require("./kitunga/acquisition/payouts");

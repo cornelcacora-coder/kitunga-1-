@@ -4,14 +4,22 @@ import '/backend/server_payment.dart';
 import '/backend/subscription.dart';
 import '/backend/kitunga_location.dart';
 import '/noc/admin/brazzaville_zones.dart'
-    show cityOfZone, kCities, kCityBrazzaville, zonesOfCity;
+    show
+        cityOfLatLng,
+        cityOfZone,
+        kCities,
+        kCityBrazzaville,
+        nearestZoneOf,
+        zonesOfCity;
 import '/components/payment_method_widget.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import '/flutter_flow/nav/kitunga_web_frame.dart' show kitungaWide;
+import '/mobile/components/delivery/kitunga_delivery_map.dart';
 import '/mobile/components/delivery/kitunga_exact_point.dart';
+import 'package:latlong2/latlong.dart' as ll;
 import '/mobile/components/empty_card/empty_card_widget.dart';
 import '/mobile/components/kitunga_image/kitunga_image.dart';
 import '/mobile/components/product_card/product_card_widget.dart'
@@ -85,6 +93,11 @@ class _CartLastWidgetState extends State<CartLastWidget> {
   /// cette ville. Inconnue si le commerce n'a pas de quartier renseigné.
   String? _shopCity;
   String? _shopCityFor;
+
+  /// Commerce : nom, quartier et position exacte (carte de livraison).
+  String _shopName = '';
+  String? _shopZoneName;
+  ll.LatLng? _shopLatLng;
 
   /// Ville choisie par le client quand celle du commerce est inconnue.
   String? _clientCity;
@@ -313,8 +326,12 @@ class _CartLastWidgetState extends State<CartLastWidget> {
       return;
     }
     if (_model.zoneValue == null || _model.zoneValue!.trim().isEmpty) {
-      await _alert('Quartier requis',
-          'Choisissez votre quartier de livraison avant de commander.');
+      await _alert(
+          'Position requise',
+          _manualZone
+              ? 'Choisissez votre quartier de livraison avant de commander.'
+              : 'Partagez votre position GPS pour que nous calculions la '
+                  'livraison, puis commandez.');
       return;
     }
     if (!kitungaCanOrder()) {
@@ -588,7 +605,9 @@ class _CartLastWidgetState extends State<CartLastWidget> {
                   _AmountRow(
                       label: 'Livraison',
                       value: _model.zoneValue == null
-                          ? 'Choisissez le quartier'
+                          ? (_manualZone
+                              ? 'Choisissez le quartier'
+                              : 'Partagez votre position')
                           : _feeQuoted
                               ? kitungaPrice(fee)
                               : 'calcul…'),
@@ -680,6 +699,106 @@ class _CartLastWidgetState extends State<CartLastWidget> {
     );
   }
 
+  /// Le client donne sa position GPS ; le quartier s'en déduit.
+  bool _manualZone = false;
+  String? _gpsMessage;
+
+  void _clearZone() {
+    _customZoneTimer?.cancel();
+    _customZone = false;
+    _model.zoneValue = null;
+    _model.zone = null;
+  }
+
+  void _onPoint(Map<String, double>? p) {
+    safeSetState(() {
+      _deliveryPoint = p;
+      _gpsMessage = null;
+      if (p == null) {
+        if (!_manualZone) _clearZone();
+        return;
+      }
+      final city = cityOfLatLng(p['lat']!, p['lng']!);
+      if (_shopCity != null && city != _shopCity) {
+        _deliveryPoint = null;
+        _clearZone();
+        _gpsMessage = 'Ce commerce livre uniquement à $_shopCity. Votre '
+            'position est à ${city ?? 'un autre endroit'}.';
+        return;
+      }
+      if (!_manualZone) {
+        final zone = nearestZoneOf(p['lat']!, p['lng']!) ?? 'Position GPS';
+        _customZone = false;
+        _model.zoneValue = zone;
+        _model.zone = zone;
+      }
+      final fee = getDeliveryFeeForZone(_model.zoneValue);
+      _model.deliveryFees = fee;
+      FFAppState().fixedShippingFee = fee;
+      FFAppState().GrandTotalCart = FFAppState().totalCart + fee;
+    });
+  }
+
+  /// Position GPS du client (obligatoire) : plus de saisie de quartier.
+  Widget _gpsZoneBlock(FlutterFlowTheme theme) {
+    final zone = _model.zoneValue;
+    final city = _deliveryPoint == null
+        ? null
+        : cityOfLatLng(_deliveryPoint!['lat']!, _deliveryPoint!['lng']!);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KitungaExactPointButton(
+          point: _deliveryPoint,
+          autoLocate: true,
+          label: 'Partager ma position GPS',
+          hint: 'Le livreur arrive à votre porte et les frais sont calculés '
+              'depuis votre position.',
+          onChanged: _onPoint,
+        ),
+        if (_gpsMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_gpsMessage!,
+                key: const ValueKey('cart-gps-message'),
+                style: GoogleFonts.poppins(fontSize: 12, color: theme.error)),
+          ),
+        if (_deliveryPoint != null && zone != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              key: const ValueKey('cart-detected-zone'),
+              children: [
+                Icon(Icons.place_rounded, size: 18, color: theme.secondaryText),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                      zone == 'Position GPS'
+                          ? 'Livraison à votre position${city == null ? '' : ' ($city)'}'
+                          : 'Quartier détecté : $zone${city == null ? '' : ' ($city)'}',
+                      style: GoogleFonts.poppins(
+                          fontSize: 13, color: theme.primaryText)),
+                ),
+              ],
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const ValueKey('cart-manual-zone'),
+            onPressed: () => safeSetState(() {
+              _manualZone = true;
+              _gpsMessage = null;
+              _clearZone();
+              _deliveryPoint = null;
+            }),
+            child: const Text('Position indisponible ? Choisir mon quartier'),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _delivery(FlutterFlowTheme theme) {
     InputDecoration deco(String label, IconData icon) => InputDecoration(
           labelText: label,
@@ -702,12 +821,31 @@ class _CartLastWidgetState extends State<CartLastWidget> {
       UserRecord.getDocumentOnce(seller).then((s) {
         if (!mounted) return;
         final c = cityOfZone('${s.snapshotData['shop_zone'] ?? ''}'.trim());
+        final sp = s.snapshotData['shop_point'];
         safeSetState(() {
+          _shopName = s.displayName;
+          _shopZoneName = '${s.snapshotData['shop_zone'] ?? ''}'.trim();
+          _shopLatLng = sp is Map && sp['lat'] is num && sp['lng'] is num
+              ? ll.LatLng(
+                  (sp['lat'] as num).toDouble(), (sp['lng'] as num).toDouble())
+              : null;
           _shopCity = c;
           final z = _model.zoneValue;
-          if (c != null && z != null && !_customZone && cityOfZone(z) != c) {
+          if (c != null &&
+              z != null &&
+              !_customZone &&
+              cityOfZone(z) != null &&
+              cityOfZone(z) != c) {
             _model.zoneValue = null;
             _model.zone = null;
+          }
+          final dp = _deliveryPoint;
+          if (c != null &&
+              dp != null &&
+              cityOfLatLng(dp['lat']!, dp['lng']!) != c) {
+            _deliveryPoint = null;
+            _clearZone();
+            _gpsMessage = 'Ce commerce livre uniquement à $c.';
           }
         });
       }).catchError((_) {});
@@ -720,98 +858,104 @@ class _CartLastWidgetState extends State<CartLastWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_shopCity != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: InputDecorator(
-              decoration:
-                  deco('Ville de livraison', Icons.location_city_rounded),
-              child: Text('$city (ville du commerce)'),
+        if (_manualZone) ...[
+          if (_shopCity != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: InputDecorator(
+                decoration:
+                    deco('Ville de livraison', Icons.location_city_rounded),
+                child: Text('$city (ville du commerce)'),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: DropdownButtonFormField<String>(
+                initialValue: city,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                decoration: deco('Ville', Icons.location_city_rounded),
+                items: [
+                  for (final c in kCities)
+                    DropdownMenuItem(value: c, child: Text(c)),
+                ],
+                onChanged: (c) => safeSetState(() {
+                  _clientCity = c;
+                  _customZone = false;
+                  _customZoneController.clear();
+                  _model.zoneValue = null;
+                  _model.zone = null;
+                }),
+              ),
             ),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: DropdownButtonFormField<String>(
-              initialValue: city,
-              isExpanded: true,
-              borderRadius: BorderRadius.circular(14),
-              decoration: deco('Ville', Icons.location_city_rounded),
-              items: [
-                for (final c in kCities)
-                  DropdownMenuItem(value: c, child: Text(c)),
-              ],
-              onChanged: (c) => safeSetState(() {
-                _clientCity = c;
-                _customZone = false;
-                _customZoneController.clear();
-                _model.zoneValue = null;
-                _model.zone = null;
-              }),
-            ),
-          ),
-        DropdownButtonFormField<String>(
-          key: ValueKey('cart-zone-$city'),
-          initialValue: _customZone
-              ? _otherZone
-              : (zones.contains(_model.zoneValue) ? _model.zoneValue : null),
-          isExpanded: true,
-          menuMaxHeight: 380,
-          borderRadius: BorderRadius.circular(14),
-          decoration: deco('Quartier', Icons.map_outlined),
-          items: [
-            for (final z in zones) DropdownMenuItem(value: z, child: Text(z)),
-            const DropdownMenuItem(
-                value: _otherZone,
-                child: Text('Autre quartier (je le saisis)')),
-          ],
-          onChanged: (val) {
-            if (val == _otherZone) {
+          DropdownButtonFormField<String>(
+            key: ValueKey('cart-zone-$city'),
+            initialValue: _customZone
+                ? _otherZone
+                : (zones.contains(_model.zoneValue) ? _model.zoneValue : null),
+            isExpanded: true,
+            menuMaxHeight: 380,
+            borderRadius: BorderRadius.circular(14),
+            decoration: deco('Quartier', Icons.map_outlined),
+            items: [
+              for (final z in zones) DropdownMenuItem(value: z, child: Text(z)),
+              const DropdownMenuItem(
+                  value: _otherZone,
+                  child: Text('Autre quartier (je le saisis)')),
+            ],
+            onChanged: (val) {
+              if (val == _otherZone) {
+                _customZoneTimer?.cancel();
+                safeSetState(() {
+                  _customZone = true;
+                  _setCustomZone(_customZoneController.text);
+                });
+                return;
+              }
               _customZoneTimer?.cancel();
+              _customZone = false;
+              final fee = getDeliveryFeeForZone(val);
               safeSetState(() {
-                _customZone = true;
-                _setCustomZone(_customZoneController.text);
+                _model.zoneValue = val;
+                _model.zone = val;
+                _model.deliveryFees = fee;
+                FFAppState().fixedShippingFee = fee;
+                FFAppState().GrandTotalCart = FFAppState().totalCart + fee;
               });
-              return;
-            }
-            _customZoneTimer?.cancel();
-            _customZone = false;
-            final fee = getDeliveryFeeForZone(val);
-            safeSetState(() {
-              _model.zoneValue = val;
-              _model.zone = val;
-              _model.deliveryFees = fee;
-              FFAppState().fixedShippingFee = fee;
-              FFAppState().GrandTotalCart = FFAppState().totalCart + fee;
-            });
-          },
-        ),
-        if (_customZone) ...[
-          const SizedBox(height: 10),
-          TextFormField(
-            key: const ValueKey('cart-zone-custom'),
-            controller: _customZoneController,
-            maxLength: 60,
-            textCapitalization: TextCapitalization.words,
-            decoration: deco('Votre quartier', Icons.edit_location_alt_outlined)
-                .copyWith(
-                    counterText: '',
-                    helperText: 'Tapez le nom de votre quartier. Pour un tarif '
-                        'précis, touchez « position exacte » ci-dessous.',
-                    helperMaxLines: 2),
-            onChanged: (v) {
-              // On attend la fin de la saisie avant de demander le tarif.
-              _customZoneTimer?.cancel();
-              _customZoneTimer = Timer(const Duration(milliseconds: 700), () {
-                if (mounted) safeSetState(() => _setCustomZone(v));
-              });
-              if (v.trim().isEmpty) safeSetState(() => _setCustomZone(v));
-            },
-            onFieldSubmitted: (v) {
-              _customZoneTimer?.cancel();
-              safeSetState(() => _setCustomZone(v));
             },
           ),
+          if (_customZone) ...[
+            const SizedBox(height: 10),
+            TextFormField(
+              key: const ValueKey('cart-zone-custom'),
+              controller: _customZoneController,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.words,
+              decoration:
+                  deco('Votre quartier', Icons.edit_location_alt_outlined)
+                      .copyWith(
+                          counterText: '',
+                          helperText:
+                              'Tapez le nom de votre quartier. Pour un tarif '
+                              'précis, touchez « position exacte » ci-dessous.',
+                          helperMaxLines: 2),
+              onChanged: (v) {
+                // On attend la fin de la saisie avant de demander le tarif.
+                _customZoneTimer?.cancel();
+                _customZoneTimer = Timer(const Duration(milliseconds: 700), () {
+                  if (mounted) safeSetState(() => _setCustomZone(v));
+                });
+                if (v.trim().isEmpty) safeSetState(() => _setCustomZone(v));
+              },
+              onFieldSubmitted: (v) {
+                _customZoneTimer?.cancel();
+                safeSetState(() => _setCustomZone(v));
+              },
+            ),
+          ],
+        ] else ...[
+          _gpsZoneBlock(theme),
         ],
         const SizedBox(height: 10),
         TextFormField(
@@ -822,14 +966,42 @@ class _CartLastWidgetState extends State<CartLastWidget> {
               'Rue, repère (ex. 32 bis av. Corniche)', Icons.home_outlined),
         ),
         const SizedBox(height: 10),
-        KitungaExactPointButton(
-          point: _deliveryPoint,
-          onChanged: (p) => safeSetState(() {
-            _deliveryPoint = p;
-            final fee = getDeliveryFeeForZone(_model.zoneValue);
-            _model.deliveryFees = fee;
-          }),
-        ),
+        if (_manualZone) ...[
+          KitungaExactPointButton(
+            point: _deliveryPoint,
+            onChanged: _onPoint,
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('cart-use-gps'),
+              onPressed: () => safeSetState(() {
+                _manualZone = false;
+                _customZone = false;
+                _customZoneController.clear();
+                _model.zoneValue = null;
+                _model.zone = null;
+              }),
+              icon: const Icon(Icons.my_location_rounded, size: 18),
+              label: const Text('Utiliser ma position GPS'),
+            ),
+          ),
+        ],
+        // Carte : commerce, position actuelle du client (en direct) et point
+        // de livraison.
+        if (_deliveryPoint != null ||
+            _shopLatLng != null ||
+            (_shopZoneName ?? '').isNotEmpty) ...[
+          const SizedBox(height: 12),
+          KitungaDeliveryMap(
+            shopName: _shopName,
+            shopPoint: _shopLatLng,
+            shopZone: _shopZoneName,
+            deliveryPoint: _deliveryPoint,
+            deliveryZone: _model.zoneValue,
+            routeKm: (_quoteInfo[_quoteKey]?['km'] as num?)?.toDouble(),
+          ),
+        ],
       ],
     );
   }

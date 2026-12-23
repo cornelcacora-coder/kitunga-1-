@@ -14,6 +14,11 @@ import '/flutter_flow/flutter_flow_util.dart';
 /// kitungaMarkNotificationsRead) et notifications push (Firebase Cloud
 /// Messaging ; jeton enregistré par kitungaSaveFcmToken).
 
+/// Affiche un message par-dessus l'écran courant (notification reçue pendant
+/// que l'application est ouverte : Android n'en affiche alors aucune seule).
+final GlobalKey<ScaffoldMessengerState> kitungaMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+
 /// Tests : remplace le serveur.
 @visibleForTesting
 Future<Map<String, dynamic>> Function(String name, Map<String, dynamic> data)?
@@ -31,7 +36,11 @@ class KitungaNotificationStore extends ChangeNotifier {
 
   List<Map<String, dynamic>> items = const [];
   int unread = 0;
-  bool _pushStarted = false;
+
+  /// Compte pour lequel le jeton du téléphone est enregistré : un changement
+  /// de compte sur le même téléphone réenregistre le jeton.
+  String _pushUid = '';
+  bool _pushListening = false;
 
   Future<void> refresh() async {
     if (currentUserUid.isEmpty && notificationsBackendOverride == null) return;
@@ -58,11 +67,13 @@ class KitungaNotificationStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Autorisation, jeton du téléphone, réception au premier plan.
-  /// Une fois par session ; sans effet sur le web.
+  /// Autorisation, jeton du téléphone, réception au premier plan. Une fois
+  /// par compte connecté ; sans effet sur le web.
   Future<void> startPush() async {
-    if (_pushStarted || kIsWeb || currentUserUid.isEmpty) return;
-    _pushStarted = true;
+    if (kIsWeb || currentUserUid.isEmpty || _pushUid == currentUserUid) {
+      return;
+    }
+    _pushUid = currentUserUid;
     try {
       final fm = FirebaseMessaging.instance;
       final perm = await fm.requestPermission();
@@ -71,16 +82,43 @@ class KitungaNotificationStore extends ChangeNotifier {
       if (token != null) {
         await _call('kitungaSaveFcmToken', {'token': token});
       }
-      fm.onTokenRefresh
-          .listen((t) => _call('kitungaSaveFcmToken', {'token': t}));
-      // Application ouverte : la cloche se met à jour.
-      FirebaseMessaging.onMessage.listen((_) => refresh());
-      FirebaseMessaging.onMessageOpenedApp.listen((_) => refresh());
+      if (!_pushListening) {
+        _pushListening = true;
+        fm.onTokenRefresh
+            .listen((t) => _call('kitungaSaveFcmToken', {'token': t}));
+        // Application ouverte : bandeau, et la cloche se met à jour.
+        FirebaseMessaging.onMessage.listen((m) {
+          refresh();
+          final n = m.notification;
+          if (n == null) return;
+          kitungaMessengerKey.currentState
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 6),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if ((n.title ?? '').isNotEmpty)
+                    Text(n.title!,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if ((n.body ?? '').isNotEmpty) Text(n.body!),
+                ],
+              ),
+            ));
+        });
+        FirebaseMessaging.onMessageOpenedApp.listen((_) => refresh());
+      }
     } catch (e) {
       debugPrint('Notifications push indisponibles : $e');
+      _pushUid = ''; // nouvel essai à la prochaine occasion
     }
     await refresh();
   }
+
+  /// Déconnexion : le prochain compte réenregistrera le jeton.
+  void resetPush() => _pushUid = '';
 }
 
 /// Cloche avec le nombre de notifications non lues.

@@ -41,6 +41,7 @@ void main() {
     'verified': true,
     'shop_rating_sum': 9,
     'shop_rating_count': 2,
+    'shop_point': {'lat': -4.27, 'lng': 15.27},
   }, _Ref('User/shop'));
 
   setUpAll(() async {

@@ -18,8 +18,7 @@ import '/mobile/components/delivery/kitunga_delivery.dart'
 import '/mobile/components/delivery/kitunga_map.dart';
 import '/mobile/deliverer/kitunga_deliverer_pro.dart'
     show proCall, sendSafetyAlert;
-import '/noc/admin/brazzaville_zones.dart'
-    show kBrazzavilleCenter, kAllZones;
+import '/noc/admin/brazzaville_zones.dart' show kBrazzavilleCenter, kAllZones;
 
 /// Suivi en direct d'une livraison :
 /// - client (et commerce) : carte avec le livreur qui avance, étapes,
@@ -43,6 +42,7 @@ Future<Map<String, dynamic>> _call(String name, Map<String, dynamic> data) =>
 
 const _red = Color(0xFFE51A1A);
 const _green = Color(0xFF17A35B);
+const _orange = Color(0xFFE8740C);
 
 /// Statuts où le suivi a un sens.
 const _trackedStatuses = {
@@ -56,10 +56,10 @@ DateTime? _date(dynamic v) => v is String ? DateTime.tryParse(v) : null;
 ll.LatLng? _zonePoint(String zone) => kAllZones[zone];
 
 /// Position exacte reçue du serveur ({lat, lng}), ou null.
-ll.LatLng? exactPointOf(dynamic v) => v is Map && v['lat'] is num &&
-        v['lng'] is num
-    ? ll.LatLng((v['lat'] as num).toDouble(), (v['lng'] as num).toDouble())
-    : null;
+ll.LatLng? exactPointOf(dynamic v) =>
+    v is Map && v['lat'] is num && v['lng'] is num
+        ? ll.LatLng((v['lat'] as num).toDouble(), (v['lng'] as num).toDouble())
+        : null;
 
 /// Minutes estimées entre deux points : route ≈ vol d'oiseau × 1,3, à
 /// 22 km/h de moyenne en ville, + 2 min (stationnement, remise).
@@ -119,10 +119,10 @@ List<TrackingStep> trackingSteps(Map<String, dynamic> t,
   final zone = '${t['zone'] ?? ''}';
   final taken = status == OrderStatus.delivering ||
       OrderStatus.successful.contains(status);
-  final picked = t['pickedUpAt'] != null ||
-      OrderStatus.successful.contains(status);
-  final arrived = t['arrivedAt'] != null ||
-      OrderStatus.successful.contains(status);
+  final picked =
+      t['pickedUpAt'] != null || OrderStatus.successful.contains(status);
+  final arrived =
+      t['arrivedAt'] != null || OrderStatus.successful.contains(status);
   final delivered = OrderStatus.successful.contains(status);
   final ready = taken || status == OrderStatus.ready;
   final raw = <(String, String, bool)>[
@@ -148,7 +148,10 @@ List<TrackingStep> trackingSteps(Map<String, dynamic> t,
   final firstOpen = raw.indexWhere((s) => !s.$3);
   return [
     for (var i = 0; i < raw.length; i++)
-      TrackingStep(raw[i].$1, raw[i].$2, raw[i].$3,
+      TrackingStep(
+          raw[i].$1,
+          raw[i].$2,
+          raw[i].$3,
           // Étape en cours : la première pas encore faite.
           i == firstOpen),
   ];
@@ -162,10 +165,21 @@ List<TrackingStep> trackingSteps(Map<String, dynamic> t,
 /// OpenStreetMap (voir KitungaMapView).
 class _TrackingMap extends StatelessWidget {
   const _TrackingMap(
-      {this.rider, this.destination, this.route = const [], this.height = 210});
+      {this.rider,
+      this.destination,
+      this.shop,
+      this.route = const [],
+      this.height = 210,
+      this.onExpand});
 
   final ll.LatLng? rider;
   final ll.LatLng? destination;
+
+  /// Commerce (point de retrait).
+  final ll.LatLng? shop;
+
+  /// Ouvre la carte en grand (bouton en haut à droite).
+  final VoidCallback? onExpand;
 
   /// Tracé réel de la route (service d'itinéraire) ; vide sans service.
   final List<ll.LatLng> route;
@@ -176,8 +190,12 @@ class _TrackingMap extends StatelessWidget {
     final theme = FlutterFlowTheme.of(context);
     final rider = this.rider;
     final destination = this.destination;
-    final points = [if (rider != null) rider, if (destination != null)
-      destination];
+    final shop = this.shop;
+    final points = [
+      if (rider != null) rider,
+      if (destination != null) destination,
+      if (shop != null) shop,
+    ];
     final Widget map = trackingTestMode
         ? Container(color: theme.alternate)
         : KitungaMapView(
@@ -199,6 +217,12 @@ class _TrackingMap extends StatelessWidget {
                     dashed: true),
             ],
             markers: [
+              if (shop != null)
+                KitungaMapMarker(
+                    id: 'shop',
+                    point: shop,
+                    icon: Icons.storefront_rounded,
+                    color: _orange),
               if (destination != null)
                 KitungaMapMarker(
                     id: 'destination',
@@ -216,7 +240,30 @@ class _TrackingMap extends StatelessWidget {
           );
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
-      child: SizedBox(height: height, child: map),
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          children: [
+            Positioned.fill(child: map),
+            if (onExpand != null)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.white,
+                  elevation: 2,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    key: const ValueKey('tracking-expand'),
+                    tooltip: 'Carte en grand',
+                    icon: const Icon(Icons.open_in_full_rounded, size: 20),
+                    onPressed: onExpand,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -254,9 +301,7 @@ class _Timeline extends StatelessWidget {
                                   : theme.alternate,
                         ),
                         child: Icon(
-                            steps[i].done
-                                ? Icons.check_rounded
-                                : Icons.circle,
+                            steps[i].done ? Icons.check_rounded : Icons.circle,
                             size: steps[i].done ? 15 : 7,
                             color: Colors.white),
                       ),
@@ -359,13 +404,14 @@ class _KitungaLiveTrackingCardState extends State<KitungaLiveTrackingCard> {
     final pos = t['position'] as Map?;
     final rider = pos == null
         ? null
-        : ll.LatLng((pos['lat'] as num).toDouble(),
-            (pos['lng'] as num).toDouble());
+        : ll.LatLng(
+            (pos['lat'] as num).toDouble(), (pos['lng'] as num).toDouble());
     // Porte du client si sa position exacte est connue, sinon son quartier.
-    final dest = exactPointOf(t['deliveryPoint']) ??
-        _zonePoint('${t['zone'] ?? ''}');
+    final dest =
+        exactPointOf(t['deliveryPoint']) ?? _zonePoint('${t['zone'] ?? ''}');
     final d = t['deliverer'] as Map?;
     final onTheWay = t['status'] == OrderStatus.delivering;
+    final shopPt = exactPointOf(t['shopPoint']);
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(14),
@@ -408,49 +454,59 @@ class _KitungaLiveTrackingCardState extends State<KitungaLiveTrackingCard> {
                 ),
             ],
           ),
-          if (onTheWay) ...[
+          if (rider != null || dest != null || shopPt != null) ...[
             const SizedBox(height: 12),
             _TrackingMap(
                 rider: rider,
                 destination: dest,
+                shop: shopPt,
+                onExpand: trackingTestMode
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) =>
+                            KitungaLiveMapPage(order: widget.order))),
                 route: routeOf(t, t['pickedUpAt'] != null ? 'client' : 'shop')
                         ?.points ??
                     const []),
-            const SizedBox(height: 6),
-            Text(
-              rider == null
-                  ? 'La position du livreur s\'affichera dès qu\'il partagera '
-                      'sa localisation.'
-                  : 'Position du livreur mise à jour '
-                      '${_ago(_date(pos!['at']))}.',
-              style:
-                  GoogleFonts.poppins(fontSize: 12, color: theme.secondaryText),
-            ),
-            // Heure d'arrivée estimée (commande récupérée, position connue).
-            if (rider != null && dest != null && t['pickedUpAt'] != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Builder(builder: (context) {
-                  // Route réelle (serveur) ; sinon estimation, dite comme telle.
-                  final r = routeOf(t, 'client');
-                  final m = r?.minutes ?? etaMinutes(rider, dest);
-                  return Text(
-                      r != null
-                          ? 'Arrivée vers ${_clockIn(m)} ($m min'
-                              '${r.traffic ? ', circulation comprise' : ' par la route'})'
-                          : 'Arrivée vers ${_clockIn(m)} (estimation : $m min)',
-                      key: const ValueKey('client-eta'),
-                      style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w600,
-                          color: theme.primaryText));
-                }),
-              ),
-            if (t['delay'] is Map)
+            if (onTheWay) ...[
+              const SizedBox(height: 6),
               Text(
-                  'Retard annoncé : ${(t['delay'] as Map)['minutes']} min'
-                  '${'${(t['delay'] as Map)['reason'] ?? ''}'.isEmpty ? '' : ' (${(t['delay'] as Map)['reason']})'}',
-                  style: GoogleFonts.poppins(
-                      fontSize: 12.5, color: _red, fontWeight: FontWeight.w500)),
+                rider == null
+                    ? 'La position du livreur s\'affichera dès qu\'il partagera '
+                        'sa localisation.'
+                    : 'Position du livreur mise à jour '
+                        '${_ago(_date(pos!['at']))}.',
+                style: GoogleFonts.poppins(
+                    fontSize: 12, color: theme.secondaryText),
+              ),
+              // Heure d'arrivée estimée (commande récupérée, position connue).
+              if (rider != null && dest != null && t['pickedUpAt'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Builder(builder: (context) {
+                    // Route réelle (serveur) ; sinon estimation, dite comme telle.
+                    final r = routeOf(t, 'client');
+                    final m = r?.minutes ?? etaMinutes(rider, dest);
+                    return Text(
+                        r != null
+                            ? 'Arrivée vers ${_clockIn(m)} ($m min'
+                                '${r.traffic ? ', circulation comprise' : ' par la route'})'
+                            : 'Arrivée vers ${_clockIn(m)} (estimation : $m min)',
+                        key: const ValueKey('client-eta'),
+                        style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.w600,
+                            color: theme.primaryText));
+                  }),
+                ),
+              if (t['delay'] is Map)
+                Text(
+                    'Retard annoncé : ${(t['delay'] as Map)['minutes']} min'
+                    '${'${(t['delay'] as Map)['reason'] ?? ''}'.isEmpty ? '' : ' (${(t['delay'] as Map)['reason']})'}',
+                    style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        color: _red,
+                        fontWeight: FontWeight.w500)),
+            ],
           ],
           if (d != null) ...[
             const SizedBox(height: 12),
@@ -459,10 +515,10 @@ class _KitungaLiveTrackingCardState extends State<KitungaLiveTrackingCard> {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: theme.alternate,
-                  backgroundImage: '${d['photo'] ?? ''}'.isNotEmpty &&
-                          !trackingTestMode
-                      ? NetworkImage('${d['photo']}')
-                      : null,
+                  backgroundImage:
+                      '${d['photo'] ?? ''}'.isNotEmpty && !trackingTestMode
+                          ? NetworkImage('${d['photo']}')
+                          : null,
                   child: '${d['photo'] ?? ''}'.isEmpty || trackingTestMode
                       ? Icon(Icons.person_rounded, color: theme.secondaryText)
                       : null,
@@ -488,6 +544,278 @@ class _KitungaLiveTrackingCardState extends State<KitungaLiveTrackingCard> {
           ],
           const SizedBox(height: 14),
           _Timeline(steps: trackingSteps(t)),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Client : carte en grand ──────────────────────────────────────────────
+
+/// Phrase d'état du suivi, et heure d'arrivée si elle est connue.
+({String title, String? eta}) liveMapHeadline(
+    Map<String, dynamic> t, ll.LatLng? rider, ll.LatLng? dest) {
+  final status = '${t['status'] ?? ''}';
+  if (OrderStatus.successful.contains(status)) {
+    return (title: 'Commande livrée', eta: null);
+  }
+  if (status == OrderStatus.preparing) {
+    return (title: 'Le commerce prépare votre commande', eta: null);
+  }
+  if (status == OrderStatus.ready) {
+    return (title: 'Commande prête : un livreur va la récupérer', eta: null);
+  }
+  if (t['arrivedAt'] != null) {
+    return (title: 'Le livreur est arrivé, il vous attend', eta: null);
+  }
+  final picked = t['pickedUpAt'] != null;
+  final r = routeOf(t, picked ? 'client' : 'shop');
+  final target = picked ? dest : exactPointOf(t['shopPoint']);
+  int? minutes = r?.minutes;
+  if (minutes == null && rider != null && target != null) {
+    minutes = etaMinutes(rider, target);
+  }
+  final eta = minutes == null
+      ? null
+      : (picked
+          ? 'Arrivée vers ${_clockIn(minutes)} · $minutes min'
+              '${r == null ? ' (estimation)' : ''}'
+          : 'Au commerce dans $minutes min'
+              '${r == null ? ' (estimation)' : ''}');
+  return (
+    title: picked ? 'Le livreur arrive chez vous' : 'Le livreur va au commerce',
+    eta: eta
+  );
+}
+
+/// Carte plein écran : commerce, livreur qui avance (mise à jour toutes les
+/// 5 secondes), porte du client, route et heure d'arrivée.
+class KitungaLiveMapPage extends StatefulWidget {
+  const KitungaLiveMapPage({super.key, required this.order});
+
+  final OrdersRecord order;
+
+  @override
+  State<KitungaLiveMapPage> createState() => _KitungaLiveMapPageState();
+}
+
+class _KitungaLiveMapPageState extends State<KitungaLiveMapPage> {
+  Map<String, dynamic>? _t;
+  Timer? _timer;
+  final _map = KitungaMapController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final t = await _call(
+          'kitungaDeliveryTracking', {'orderId': widget.order.reference.id});
+      if (mounted) setState(() => _t = t);
+    } catch (_) {
+      // Réseau coupé : on garde le dernier état.
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final t = _t;
+    final pos = t?['position'] as Map?;
+    final rider = pos == null || pos['lat'] is! num || pos['lng'] is! num
+        ? null
+        : ll.LatLng(
+            (pos['lat'] as num).toDouble(), (pos['lng'] as num).toDouble());
+    final dest = t == null
+        ? null
+        : exactPointOf(t['deliveryPoint']) ?? _zonePoint('${t['zone'] ?? ''}');
+    final shop = t == null ? null : exactPointOf(t['shopPoint']);
+    final picked = t?['pickedUpAt'] != null;
+    final route = t == null
+        ? null
+        : routeOf(t, picked ? 'client' : 'shop')?.points ?? const [];
+    final head = t == null ? null : liveMapHeadline(t, rider, dest);
+    final d = t?['deliverer'] as Map?;
+    final points = [
+      if (rider != null) rider,
+      if (dest != null) dest,
+      if (shop != null && !picked) shop,
+    ];
+    final Widget map = trackingTestMode
+        ? Container(color: theme.alternate)
+        : KitungaMapView(
+            key: const ValueKey('live-map'),
+            follow: true,
+            controller: _map,
+            fitPoints: points,
+            initialCenter: kBrazzavilleCenter,
+            initialZoom: 12,
+            recenterBottom: 230,
+            lines: [
+              if (route != null && route.length >= 2)
+                KitungaMapLine(
+                    points: [if (rider != null) rider, ...route],
+                    color: _red.withValues(alpha: 0.85))
+              else if (rider != null && (picked ? dest : shop) != null)
+                KitungaMapLine(
+                    points: [rider, (picked ? dest : shop)!],
+                    color: _red.withValues(alpha: 0.55),
+                    width: 3,
+                    dashed: true),
+            ],
+            markers: [
+              if (shop != null)
+                KitungaMapMarker(
+                    id: 'shop',
+                    point: shop,
+                    icon: Icons.storefront_rounded,
+                    color: _orange),
+              if (dest != null)
+                KitungaMapMarker(
+                    id: 'destination',
+                    point: dest,
+                    icon: Icons.location_on_rounded,
+                    color: _green),
+              if (rider != null)
+                KitungaMapMarker(
+                    id: 'rider',
+                    point: rider,
+                    icon: Icons.delivery_dining_rounded,
+                    color: _red,
+                    round: true),
+            ],
+          );
+    return Scaffold(
+      key: const ValueKey('live-map-page'),
+      body: Stack(
+        children: [
+          Positioned.fill(child: map),
+          Positioned(
+            top: 0,
+            left: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Material(
+                  color: Colors.white,
+                  elevation: 3,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    key: const ValueKey('live-map-back'),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  margin: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(16),
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  decoration: BoxDecoration(
+                    color: theme.secondaryBackground,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x33000000), blurRadius: 18)
+                    ],
+                  ),
+                  child: t == null
+                      ? const Center(
+                          heightFactor: 2, child: CircularProgressIndicator())
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(head!.title,
+                                      key: const ValueKey('live-map-title'),
+                                      style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.primaryText)),
+                                ),
+                                if (t['status'] == OrderStatus.delivering)
+                                  const Icon(Icons.circle,
+                                      size: 10, color: _green),
+                              ],
+                            ),
+                            if (head.eta != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(head.eta!,
+                                    key: const ValueKey('live-map-eta'),
+                                    style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: _red)),
+                              ),
+                            if (rider != null && pos != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                    'Position mise à jour ${_ago(_date(pos['at']))}',
+                                    style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        color: theme.secondaryText)),
+                              ),
+                            if (d != null) ...[
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 20,
+                                    backgroundColor: theme.alternate,
+                                    backgroundImage:
+                                        '${d['photo'] ?? ''}'.isNotEmpty &&
+                                                !trackingTestMode
+                                            ? NetworkImage('${d['photo']}')
+                                            : null,
+                                    child: '${d['photo'] ?? ''}'.isEmpty ||
+                                            trackingTestMode
+                                        ? Icon(Icons.person_rounded,
+                                            color: theme.secondaryText)
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                        '${d['name'] ?? ''} · votre livreur',
+                                        style: GoogleFonts.poppins(
+                                            fontWeight: FontWeight.w500,
+                                            color: theme.primaryText)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            if (KitungaOrderContacts.showsFor(widget.order))
+                              KitungaOrderContacts(order: widget.order),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -667,8 +995,8 @@ class _DelivererMissionPageState extends State<DelivererMissionPage> {
   Future<void> _step(String step) async {
     setState(() => _busy = true);
     try {
-      await _call('kitungaDeliveryStep',
-          {'orderId': widget.orderRef.id, 'step': step});
+      await _call(
+          'kitungaDeliveryStep', {'orderId': widget.orderRef.id, 'step': step});
       await _load();
     } on ServerPaymentException catch (e) {
       _snack(e.message);
@@ -754,13 +1082,12 @@ class _DelivererMissionPageState extends State<DelivererMissionPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Row(children: [
-                    const Icon(Icons.gps_off_rounded,
-                        size: 18, color: _red),
+                    const Icon(Icons.gps_off_rounded, size: 18, color: _red),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(_gpsProblem!,
-                          style: GoogleFonts.poppins(
-                              fontSize: 12.5, color: _red)),
+                          style:
+                              GoogleFonts.poppins(fontSize: 12.5, color: _red)),
                     ),
                   ]),
                 ),
@@ -807,8 +1134,7 @@ class _DelivererMissionPageState extends State<DelivererMissionPage> {
                     Text(
                         [
                           'Commande ${o.orderUniqueReference}',
-                          if (o.deliveryLocation.isNotEmpty)
-                            o.deliveryLocation,
+                          if (o.deliveryLocation.isNotEmpty) o.deliveryLocation,
                         ].join(' · '),
                         style: GoogleFonts.poppins(
                             fontSize: 13, color: theme.secondaryText)),
@@ -858,8 +1184,7 @@ class _DelivererMissionPageState extends State<DelivererMissionPage> {
                     color: theme.secondaryBackground,
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: _Timeline(
-                      steps: trackingSteps(t, forDeliverer: true)),
+                  child: _Timeline(steps: trackingSteps(t, forDeliverer: true)),
                 ),
               const SizedBox(height: 16),
               // Arrivée au commerce : le vendeur est prévenu.
@@ -1098,8 +1423,7 @@ class KitungaCourseCard extends StatelessWidget {
                     children: [
                       const Icon(Icons.storefront_rounded,
                           size: 20, color: _red),
-                      Container(
-                          width: 2, height: 18, color: theme.alternate),
+                      Container(width: 2, height: 18, color: theme.alternate),
                       const Icon(Icons.location_on_rounded,
                           size: 20, color: _green),
                     ],
@@ -1124,8 +1448,7 @@ class KitungaCourseCard extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
-                                  fontSize: 12.5,
-                                  color: theme.secondaryText)),
+                                  fontSize: 12.5, color: theme.secondaryText)),
                       ],
                     ),
                   ),
