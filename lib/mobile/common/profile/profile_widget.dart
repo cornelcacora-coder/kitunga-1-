@@ -1,7 +1,11 @@
+import '/flutter_flow/nav/kitunga_web_frame.dart' show kitungaWide;
 import '/mobile/seller/kitunga_seller_home.dart' show SellerShopSection;
-import '/mobile/deliverer/kitunga_deliverer_pro.dart' show DelivererActivitySection;
-import '/mobile/components/messaging/kitunga_messages.dart' show KitungaConversationsPage;
-import '/mobile/components/support/kitunga_support.dart' show openKitungaSupport;
+import '/mobile/deliverer/kitunga_deliverer_pro.dart'
+    show DelivererActivitySection;
+import '/mobile/components/messaging/kitunga_messages.dart'
+    show KitungaConversationsPage;
+import '/mobile/components/support/kitunga_support.dart'
+    show openKitungaSupport;
 import '/mobile/main_app/subscription/my_subscription_page.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/subscription.dart';
@@ -339,126 +343,133 @@ class _ProfileWidgetState extends State<ProfileWidget> {
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: KitungaAuthBackgroundPainter(isDark: isDark, decorations: false),
+                painter: KitungaAuthBackgroundPainter(
+                    isDark: isDark, decorations: false),
               ),
             ),
           ),
           AuthUserStreamWidget(
-        builder: (context) {
-          final role = valueOrDefault(currentUserDocument?.role, '');
-          final guest = role == 'Guest' || role.isEmpty;
-          final dark = Theme.of(context).brightness == Brightness.dark;
-          return ListView(
-            padding: EdgeInsets.only(bottom: 32.0),
-            children: [
-              _header(theme, role),
-              if (guest)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(20.0, 4.0, 20.0, 0.0),
-                  child: Container(
-                    padding: EdgeInsets.all(16.0),
-                    decoration: BoxDecoration(
-                      color: theme.secondaryBackground,
-                      borderRadius: BorderRadius.circular(18.0),
-                      border: Border.all(color: theme.divider),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Créez votre compte Kitunga',
-                          style: GoogleFonts.poppins(
-                            color: theme.primaryText,
-                            fontSize: 17.0,
-                            fontWeight: FontWeight.w600,
+            builder: (context) {
+              final role = valueOrDefault(currentUserDocument?.role, '');
+              final guest = role == 'Guest' || role.isEmpty;
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              final left = <Widget>[
+                if (guest)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(20.0, 4.0, 20.0, 0.0),
+                    child: Container(
+                      padding: EdgeInsets.all(16.0),
+                      decoration: BoxDecoration(
+                        color: theme.secondaryBackground,
+                        borderRadius: BorderRadius.circular(18.0),
+                        border: Border.all(color: theme.divider),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Créez votre compte Kitunga',
+                            style: GoogleFonts.poppins(
+                              color: theme.primaryText,
+                              fontSize: 17.0,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 4.0),
-                        Text(
-                          'Pour commander, suivre vos livraisons et retrouver l\'historique de vos achats.',
-                          style: GoogleFonts.poppins(
-                              color: theme.secondaryText,
-                              fontSize: 13.5,
-                              height: 1.4),
-                        ),
-                        SizedBox(height: 12.0),
-                        KitungaPrimaryButton(
-                          text: 'Créer un compte',
-                          onPressed: () => context.pushNamed(
-                            SignWidget.routeName,
-                            queryParameters: {
-                              'accessibility':
-                                  serializeParam('User', ParamType.String),
-                            }.withoutNulls,
+                          SizedBox(height: 4.0),
+                          Text(
+                            'Pour commander, suivre vos livraisons et retrouver l\'historique de vos achats.',
+                            style: GoogleFonts.poppins(
+                                color: theme.secondaryText,
+                                fontSize: 13.5,
+                                height: 1.4),
                           ),
-                        ),
-                      ],
+                          SizedBox(height: 12.0),
+                          KitungaPrimaryButton(
+                            text: 'Créer un compte',
+                            onPressed: () => context.pushNamed(
+                              SignWidget.routeName,
+                              queryParameters: {
+                                'accessibility':
+                                    serializeParam('User', ParamType.String),
+                              }.withoutNulls,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              if (!guest)
-                _group(theme, 'Mon compte', [
-                  _item(theme, Icons.person_outline_rounded, 'Mon profil',
-                      () => context.pushNamed(MyProfileWidget.routeName)),
+                if (!guest)
+                  _group(theme, 'Mon compte', [
+                    _item(theme, Icons.person_outline_rounded, 'Mon profil',
+                        () => context.pushNamed(MyProfileWidget.routeName)),
+                    _item(
+                        theme,
+                        Icons.receipt_long_outlined,
+                        role == 'Seller' || role == 'Deliver'
+                            ? 'Commandes'
+                            : 'Mes commandes',
+                        () => context.pushNamed(OrderWidget.routeName)),
+                    // Clients : abonnement consultable et payable à tout moment.
+                    if (role == 'User')
+                      _item(theme, Icons.workspace_premium_outlined,
+                          'Mon abonnement', () => openMySubscription(context)),
+                    _item(
+                        theme,
+                        Icons.lock_outline_rounded,
+                        'Compte et sécurité',
+                        () => context.pushNamed(SecurityWidget.routeName)),
+                  ]),
+                _group(theme, 'Préférences', [
+                  _item(theme, Icons.settings_outlined, 'Paramètres',
+                      () => context.pushNamed(SettingsWidget.routeName)),
+                  _item(
+                    theme,
+                    dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                    'Mode sombre',
+                    () => setDarkModeSetting(
+                        context, dark ? ThemeMode.light : ThemeMode.dark),
+                    trailing: Switch.adaptive(
+                      value: dark,
+                      activeThumbColor: theme.primary,
+                      onChanged: (v) => setDarkModeSetting(
+                          context, v ? ThemeMode.dark : ThemeMode.light),
+                    ),
+                  ),
+                ]),
+              ];
+              final right = <Widget>[
+                // Livreur : documents, performances, gains, sécurité.
+                if (valueOrDefault(currentUserDocument?.role, '') == 'Deliver')
+                  const DelivererActivitySection(),
+                // Vendeur : gestion du commerce.
+                if (valueOrDefault(currentUserDocument?.role, '') == 'Seller')
+                  const SellerShopSection(),
+                _group(theme, 'Aide et informations légales', [
+                  _item(theme, Icons.support_agent_rounded, 'Centre d\'aide',
+                      _help),
+                  // Demandes écrites au support Kitunga (tickets).
+                  _item(theme, Icons.forum_outlined, 'Mes demandes au support',
+                      () => openKitungaSupport(context)),
                   _item(
                       theme,
-                      Icons.receipt_long_outlined,
-                      role == 'Seller' || role == 'Deliver'
-                          ? 'Commandes'
-                          : 'Mes commandes',
-                      () => context.pushNamed(OrderWidget.routeName)),
-                  // Clients : abonnement consultable et payable à tout moment.
-                  if (role == 'User')
-                    _item(theme, Icons.workspace_premium_outlined,
-                        'Mon abonnement', () => openMySubscription(context)),
-                  _item(theme, Icons.lock_outline_rounded, 'Compte et sécurité',
-                      () => context.pushNamed(SecurityWidget.routeName)),
+                      Icons.chat_bubble_outline_rounded,
+                      'Mes messages',
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const KitungaConversationsPage(
+                              showAppBar: true)))),
+                  _item(
+                      theme,
+                      Icons.description_outlined,
+                      'Conditions d\'utilisation',
+                      () => context.pushNamed(TermsConditionsWidget.routeName)),
+                  _item(
+                      theme,
+                      Icons.privacy_tip_outlined,
+                      'Politique de confidentialité',
+                      () => context.pushNamed(PrivacyPolicyWidget.routeName)),
                 ]),
-              _group(theme, 'Préférences', [
-                _item(theme, Icons.settings_outlined, 'Paramètres',
-                    () => context.pushNamed(SettingsWidget.routeName)),
-                _item(
-                  theme,
-                  dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                  'Mode sombre',
-                  () => setDarkModeSetting(
-                      context, dark ? ThemeMode.light : ThemeMode.dark),
-                  trailing: Switch.adaptive(
-                    value: dark,
-                    activeThumbColor: theme.primary,
-                    onChanged: (v) => setDarkModeSetting(
-                        context, v ? ThemeMode.dark : ThemeMode.light),
-                  ),
-                ),
-              ]),
-              // Livreur : documents, performances, gains, sécurité.
-              if (valueOrDefault(currentUserDocument?.role, '') == 'Deliver')
-                const DelivererActivitySection(),
-              // Vendeur : gestion du commerce.
-              if (valueOrDefault(currentUserDocument?.role, '') == 'Seller')
-                const SellerShopSection(),
-              _group(theme, 'Aide et informations légales', [
-                _item(theme, Icons.support_agent_rounded, 'Centre d\'aide',
-                    _help),
-                // Demandes écrites au support Kitunga (tickets).
-                _item(theme, Icons.forum_outlined, 'Mes demandes au support',
-                    () => openKitungaSupport(context)),
-                _item(theme, Icons.chat_bubble_outline_rounded, 'Mes messages',
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const KitungaConversationsPage(
-                            showAppBar: true)))),
-                _item(
-                    theme,
-                    Icons.description_outlined,
-                    'Conditions d\'utilisation',
-                    () => context.pushNamed(TermsConditionsWidget.routeName)),
-                _item(
-                    theme,
-                    Icons.privacy_tip_outlined,
-                    'Politique de confidentialité',
-                    () => context.pushNamed(PrivacyPolicyWidget.routeName)),
-              ]),
-              Padding(
+              ];
+              final logout = Padding(
                 padding: EdgeInsets.fromLTRB(20.0, 24.0, 20.0, 0.0),
                 child: TextButton.icon(
                   onPressed: _logout,
@@ -480,11 +491,35 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
-      ),
+              );
+              return ListView(
+                padding: EdgeInsets.only(bottom: 32.0),
+                children: [
+                  _header(theme, role),
+                  // Ordinateur : deux colonnes centrées ; téléphone : une colonne.
+                  if (kitungaWide(context))
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1000.0),
+                        child: Column(
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: Column(children: left)),
+                                Expanded(child: Column(children: right)),
+                              ],
+                            ),
+                            logout,
+                          ],
+                        ),
+                      ),
+                    )
+                  else ...[...left, ...right, logout],
+                ],
+              );
+            },
+          ),
         ],
       ),
     );

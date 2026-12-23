@@ -10,6 +10,7 @@ import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
+import '/flutter_flow/nav/kitunga_web_frame.dart' show kitungaWide;
 import '/mobile/components/delivery/kitunga_exact_point.dart';
 import '/mobile/components/empty_card/empty_card_widget.dart';
 import '/mobile/components/kitunga_image/kitunga_image.dart';
@@ -534,95 +535,143 @@ class _CartLastWidgetState extends State<CartLastWidget> {
             final fee = getDeliveryFeeForZone(_model.zoneValue);
             _syncTotals(subtotal, fee);
             final count = lines.fold<int>(0, (s, l) => s + l.quantity);
+            final shopAndLines = <Widget>[
+              if (_sellerRef != null) ...[
+                _ShopHeader(shopRef: _sellerRef!),
+                KitungaClosedNotice(sellerRef: _sellerRef!),
+                const SizedBox(height: 12),
+              ],
+              for (final line in lines) ...[
+                _CartLine(line: line),
+                const SizedBox(height: 10),
+              ],
+            ];
+            final sections = <Widget>[
+              _Section(
+                icon: Icons.location_on_rounded,
+                title: 'Livraison',
+                child: _delivery(theme),
+              ),
+              const SizedBox(height: 14),
+              _Section(
+                icon: Icons.account_balance_wallet_rounded,
+                title: 'Paiement',
+                child: AuthUserStreamWidget(
+                  builder: (context) => wrapWithModel(
+                    model: _model.paymentMethodModel,
+                    updateCallback: () => safeSetState(() {}),
+                    child: PaymentMethodWidget(
+                      selected: true,
+                      icon: Icon(Icons.phone_android_rounded,
+                          color: theme.primaryText, size: 24.0),
+                      airtelNumber: (widget.airtelNumber ?? '').isNotEmpty
+                          ? widget.airtelNumber!
+                          : currentPhoneNumber,
+                      mtnNumber: _mtnDefault,
+                      isMoMo: () async {
+                        _model.paymentMethodModel.isMoMoValue = true;
+                        safeSetState(() {});
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              _Section(
+                icon: Icons.receipt_long_rounded,
+                title: 'Récapitulatif',
+                child: Column(children: [
+                  _AmountRow(
+                      label: 'Sous-total ($count article'
+                          '${count > 1 ? 's' : ''})',
+                      value: kitungaPrice(subtotal)),
+                  _AmountRow(
+                      label: 'Livraison',
+                      value: _model.zoneValue == null
+                          ? 'Choisissez le quartier'
+                          : _feeQuoted
+                              ? kitungaPrice(fee)
+                              : 'calcul…'),
+                  if (_quoteNote != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(_quoteNote!,
+                            style: GoogleFonts.poppins(
+                                fontSize: 12, color: theme.secondaryText)),
+                      ),
+                    ),
+                  Divider(color: theme.alternate, height: 22),
+                  _AmountRow(
+                      label: 'Total à payer',
+                      value: kitungaPrice(subtotal + fee),
+                      strong: true),
+                ]),
+              ),
+            ];
+            final payBar = _PayBar(
+              total: subtotal + fee,
+              ready: _model.zoneValue != null && _feeQuoted,
+              busy: _paying,
+              onPay: _checkout,
+            );
+            // Ordinateur : articles à gauche, livraison, paiement et total
+            // à droite.
+            if (kitungaWide(context)) {
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(24, 8, 12, 24),
+                          children: shopAndLines,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 440,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 24, 24),
+                          children: [
+                            ...sections,
+                            const SizedBox(height: 14),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                      color: theme.alternate, width: 1),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: payBar,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
             return Column(
               children: [
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     children: [
-                      if (_sellerRef != null) ...[
-                        _ShopHeader(shopRef: _sellerRef!),
-                        KitungaClosedNotice(sellerRef: _sellerRef!),
-                        const SizedBox(height: 12),
-                      ],
-                      for (final line in lines) ...[
-                        _CartLine(line: line),
-                        const SizedBox(height: 10),
-                      ],
+                      ...shopAndLines,
                       const SizedBox(height: 8),
-                      _Section(
-                        icon: Icons.location_on_rounded,
-                        title: 'Livraison',
-                        child: _delivery(theme),
-                      ),
-                      const SizedBox(height: 14),
-                      _Section(
-                        icon: Icons.account_balance_wallet_rounded,
-                        title: 'Paiement',
-                        child: AuthUserStreamWidget(
-                          builder: (context) => wrapWithModel(
-                            model: _model.paymentMethodModel,
-                            updateCallback: () => safeSetState(() {}),
-                            child: PaymentMethodWidget(
-                              selected: true,
-                              icon: Icon(Icons.phone_android_rounded,
-                                  color: theme.primaryText, size: 24.0),
-                              airtelNumber:
-                                  (widget.airtelNumber ?? '').isNotEmpty
-                                      ? widget.airtelNumber!
-                                      : currentPhoneNumber,
-                              mtnNumber: _mtnDefault,
-                              isMoMo: () async {
-                                _model.paymentMethodModel.isMoMoValue = true;
-                                safeSetState(() {});
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _Section(
-                        icon: Icons.receipt_long_rounded,
-                        title: 'Récapitulatif',
-                        child: Column(children: [
-                          _AmountRow(
-                              label: 'Sous-total ($count article'
-                                  '${count > 1 ? 's' : ''})',
-                              value: kitungaPrice(subtotal)),
-                          _AmountRow(
-                              label: 'Livraison',
-                              value: _model.zoneValue == null
-                                  ? 'Choisissez le quartier'
-                                  : _feeQuoted
-                                      ? kitungaPrice(fee)
-                                      : 'calcul…'),
-                          if (_quoteNote != null)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(_quoteNote!,
-                                    style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        color: theme.secondaryText)),
-                              ),
-                            ),
-                          Divider(color: theme.alternate, height: 22),
-                          _AmountRow(
-                              label: 'Total à payer',
-                              value: kitungaPrice(subtotal + fee),
-                              strong: true),
-                        ]),
-                      ),
+                      ...sections,
                     ],
                   ),
                 ),
-                _PayBar(
-                  total: subtotal + fee,
-                  ready: _model.zoneValue != null && _feeQuoted,
-                  busy: _paying,
-                  onPay: _checkout,
-                ),
+                payBar,
               ],
             );
           },

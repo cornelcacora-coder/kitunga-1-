@@ -1136,16 +1136,15 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
           ),
         ),
         const SizedBox(height: 14.0),
-        SizedBox(
-          height: 104.0,
-          // Reconstruit quand la liste de l'admin arrive du serveur.
-          child: ListenableBuilder(
-            listenable: KitungaCategoryStore.instance,
-            builder: (context, _) => ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            itemCount: _categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14.0),
+        // Reconstruit quand la liste de l'admin arrive du serveur.
+        ListenableBuilder(
+          listenable: KitungaCategoryStore.instance,
+          builder: (context, _) => kitungaHList(
+            context,
+            height: 104.0,
+            count: _categories.length,
+            gap: 14.0,
+            center: true,
             itemBuilder: (context, i) {
               final c = _categories[i];
               return InkWell(
@@ -1178,7 +1177,6 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
                 ),
               );
             },
-          ),
           ),
         ),
       ],
@@ -1268,13 +1266,12 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
           ),
         ),
         const SizedBox(height: 14.0),
-        SizedBox(
-          height: 146.0,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            itemCount: certifiedShops.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14.0),
+        kitungaHList(
+            context,
+            height: 146.0,
+            count: certifiedShops.length,
+            gap: 14.0,
+            center: true,
             itemBuilder: (context, i) {
               final s = certifiedShops[i];
               return InkWell(
@@ -1307,7 +1304,6 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
               );
             },
           ),
-        ),
       ],
     );
   }
