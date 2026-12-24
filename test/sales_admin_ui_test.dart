@@ -40,6 +40,21 @@ void main() {
               'payoutMethod': null, 'currentAssignment': null},
           ],
         };
+      case 'signups':
+        return {
+          'starts': {'today': '2026-11-19T23:00:00Z', 'week': '2026-11-15T23:00:00Z',
+            'month': '2026-10-31T23:00:00Z'},
+          'totals': {'today': 1, 'week': 1, 'month': 1, 'total': 1},
+          'days': [{'day': '2026-11-20', 'count': 1}],
+          'agents': [
+            {'uid': 'a1', 'agentCode': 'KTG001', 'displayName': 'Jean-Baptiste Mabiala',
+              'status': 'active',
+              'counts': {'today': 1, 'week': 1, 'month': 1, 'total': 1},
+              'clients': [{'name': 'Jo L.', 'signedUpAt': '2026-11-20T08:00:00Z',
+                'subscribed': false}]},
+          ],
+          'truncated': false,
+        };
       case 'campaigns':
         return {
           'campaigns': [
@@ -150,6 +165,9 @@ void main() {
       await tab(tester, 'Commerciaux');
       expect(find.text('Jean-Baptiste Mabiala'), findsOneWidget);
       expect(find.textContaining('Code KTG001-X7P9'), findsOneWidget);
+      await tab(tester, 'Inscriptions');
+      expect(find.text('Jean-Baptiste Mabiala'), findsOneWidget);
+      expect(find.byKey(const ValueKey('signups-count-a1')), findsOneWidget);
       await tab(tester, 'Campagnes');
       expect(find.text('Lancement Brazzaville'), findsOneWidget);
       await tab(tester, 'Commissions');

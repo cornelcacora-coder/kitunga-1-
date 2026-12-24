@@ -290,13 +290,23 @@ test("profil : on ne lève pas soi-même sa suspension ; second numéro permis",
           {phone_number: "+242060000001", phone_number_2: "+242050000002"}));
     });
 
-test("abonnement : sans abonnement ou en visiteur, pas de commande", async () => {
+test("abonnement : sans abonnement ou visiteur sans abonnement, pas de commande", async () => {
   await seed({}, {guest: {role: "Guest"}});
   for (const uid of ["other", "guest"]) {
     const d = db(uid);
     await assertFails(setDoc(doc(d, "Orders/x"),
         newOrder(d, {user_ref: doc(d, `User/${uid}`)})));
   }
+});
+
+test("visiteur abonné : peut commander sans compte", async () => {
+  await seed({}, {guest: {role: "Guest", subscribe_close_at: later}});
+  const d = db("guest");
+  await assertSucceeds(setDoc(doc(d, "Orders/x"),
+      newOrder(d, {user_ref: doc(d, "User/guest")})));
+  // Il ne peut toujours pas se prolonger lui-même l'abonnement.
+  await assertFails(updateDoc(doc(d, "User/guest"),
+      {subscribe_close_at: new Date(later.getTime() + 86400000)}));
 });
 
 test("commercial ou rôle inconnu : ni panier ni commande", async () => {

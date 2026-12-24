@@ -40,8 +40,9 @@ bool kitungaCanOrder() {
   if (currentUserReference == null) return false;
   final role = valueOrDefault(currentUserDocument?.role, 'User');
   if (kRolesWithoutSubscription.contains(role)) return true;
-  // Guest, Commercial ou rôle inconnu : pas de commande.
-  return role == 'User' && kitungaSubscriptionActive();
+  // Client ou visiteur (commande sans compte) : abonnement actif exigé.
+  // Commercial ou rôle inconnu : pas de commande.
+  return (role == 'User' || role == 'Guest') && kitungaSubscriptionActive();
 }
 
 /// Message affiché à un client sans abonnement actif. Aucun lien vers la

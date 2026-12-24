@@ -119,8 +119,8 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
       for (var i = 0; i < 24 && status == 'pending' && mounted; i++) {
         await Future.delayed(subscriptionPollDelay);
         try {
-          final r = await _call('kitungaConfirmSubscription',
-              {'referenceId': ref});
+          final r =
+              await _call('kitungaConfirmSubscription', {'referenceId': ref});
           status = '${r['status']}';
         } on ServerPaymentException {
           // Réseau coupé : on réessaie.
@@ -132,10 +132,12 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
         _message = switch (status) {
           'paid' => 'Paiement de $price F reçu : votre abonnement est actif. '
               'Vous pouvez commander.',
-          'failed' => '$_opShort a refusé le paiement. Vérifiez votre solde puis '
-              'réessayez.',
-          _ => 'Validation $_opShort pas encore reçue. Si vous avez validé, votre '
-              'abonnement s\'activera dans quelques minutes.',
+          'failed' =>
+            '$_opShort a refusé le paiement. Vérifiez votre solde puis '
+                'réessayez.',
+          _ =>
+            'Validation $_opShort pas encore reçue. Si vous avez validé, votre '
+                'abonnement s\'activera dans quelques minutes.',
         };
       });
       if (status == 'paid') {
@@ -160,7 +162,8 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
-    final small = GoogleFonts.poppins(color: theme.secondaryText, fontSize: 13.5);
+    final small =
+        GoogleFonts.poppins(color: theme.secondaryText, fontSize: 13.5);
     return Scaffold(
       backgroundColor: theme.secondaryBackground,
       appBar: AppBar(
@@ -222,6 +225,16 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
                       'Profil › Mon abonnement.',
                       style: small),
                 ),
+              if (valueOrDefault(currentUserDocument?.role, '') == 'Guest')
+                Padding(
+                  key: const ValueKey('guest-subscription-note'),
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: Text(
+                      'Vous commandez sans compte : votre abonnement est lié à '
+                      'cet appareil. Créez un compte (Profil) pour le retrouver '
+                      'si vous changez de téléphone.',
+                      style: small),
+                ),
               // État de l'abonnement.
               Container(
                 padding: const EdgeInsets.all(16.0),
@@ -236,7 +249,8 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(active ? 'Abonnement actif' : 'Pas d\'abonnement actif',
+                    Text(
+                        active ? 'Abonnement actif' : 'Pas d\'abonnement actif',
                         style: GoogleFonts.poppins(
                             color: Colors.white,
                             fontSize: 20.0,
@@ -293,8 +307,7 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
                               color: theme.primary),
                           const SizedBox(width: 12.0),
                           Expanded(
-                            child: Text(
-                                planDisplayName('${p['key']}'),
+                            child: Text(planDisplayName('${p['key']}'),
                                 style: GoogleFonts.poppins(
                                     color: theme.primaryText,
                                     fontSize: 15.0,
@@ -322,9 +335,10 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
                       ButtonSegment(
                         value: e.key,
                         enabled: e.key != 'Airtel' || _airtelOn,
-                        label: Text(e.key == 'Airtel' && !_airtelOn
-                            ? '${e.value.label}\nBientôt disponible'
-                            : e.value.label,
+                        label: Text(
+                            e.key == 'Airtel' && !_airtelOn
+                                ? '${e.value.label}\nBientôt disponible'
+                                : e.value.label,
                             textAlign: TextAlign.center),
                         icon: ClipOval(
                           child: Image.asset(e.value.logo,
@@ -381,7 +395,8 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
                         ],
                       )
                     : Text('Payer ${chosen['price'] ?? ''} F avec $_opLabel',
-                        style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                        style:
+                            GoogleFonts.poppins(fontWeight: FontWeight.w600)),
               ),
               if (_message != null)
                 Padding(

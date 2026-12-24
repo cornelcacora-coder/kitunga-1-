@@ -3,6 +3,7 @@ import '/backend/backend.dart';
 import '/backend/server_payment.dart';
 import '/backend/subscription.dart';
 import '/backend/kitunga_location.dart';
+import '/backend/kitunga_guest_contact.dart';
 import '/noc/admin/brazzaville_zones.dart'
     show
         cityOfLatLng,
@@ -357,6 +358,9 @@ class _CartLastWidgetState extends State<CartLastWidget> {
       );
       return;
     }
+    // Visiteur sans compte : nom et téléphone pour le commerçant et le livreur.
+    if (!await kitungaEnsureGuestContact(context)) return;
+    if (!mounted) return;
     // Numéro saisi dans « Paiement » (MTN), sinon celui du compte.
     final operator = _model.paymentMethodModel.operator;
     final typed = _model.paymentMethodModel.phoneController.text.trim();

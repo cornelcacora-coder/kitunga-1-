@@ -42,7 +42,8 @@ Future<KitungaCartAdd?> kitungaAddToCart(
   final seller = product.sellerRef ?? sellerRef;
   final role = valueOrDefault(currentUserDocument?.role, '');
 
-  if (currentUserReference == null || role == 'Guest' || role.isEmpty) {
+  // Le visiteur peut commander sans créer de compte : il paie l'abonnement.
+  if (currentUserReference == null || role.isEmpty) {
     await _askAccount(context);
     return null;
   }

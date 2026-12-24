@@ -28,13 +28,14 @@ service cloud.firestore {
 
     // Droit de commander : vendeurs, livreurs et admins, ou client abonné
     // (subscribe_close_at n'est prolongée que par le serveur après paiement).
-    // Tout autre rôle (Guest, Commercial, rôle inconnu) est refusé. Même liste
+    // Le visiteur (Guest) qui commande sans créer de compte doit lui aussi être
+    // abonné. Tout autre rôle (Commercial, rôle inconnu) est refusé. Même liste
     // que ROLES_WITHOUT_SUBSCRIPTION (subscriptions.js) et kitungaCanOrder.
     function canOrder() {
       let u = get(me()).data;
       let role = u.get('role', 'User');
       return role in ['Seller', 'Deliver', 'Admin']
-        || ((role == 'User' || role == '')
+        || ((role == 'User' || role == 'Guest' || role == '')
             && u.get('subscribe_close_at', timestamp.value(0)) > request.time);
     }
 
