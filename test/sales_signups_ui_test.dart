@@ -17,6 +17,8 @@ void main() {
           'month': '2026-11-30T23:00:00Z',
         },
         'totals': {'today': 2, 'week': 3, 'month': 4, 'total': 5},
+        'installTotals': {'today': 3, 'week': 4, 'month': 6, 'total': 7},
+        'subscribedTotals': {'today': 0, 'week': 1, 'month': 1, 'total': 1},
         'days': [
           for (var i = 0; i < 14; i++)
             {
@@ -31,6 +33,20 @@ void main() {
             'displayName': 'Alice Mabiala',
             'status': 'active',
             'counts': {'today': 1, 'week': 2, 'month': 3, 'total': 4},
+            'installs': {'today': 2, 'week': 3, 'month': 4, 'total': 5},
+            'subscribed': {'today': 0, 'week': 1, 'month': 1, 'total': 1},
+            'pending': [
+              {
+                'at': '2026-12-23T09:30:00Z',
+                'source': 'install_referrer',
+                'registered': false
+              },
+              {
+                'at': '2026-12-10T09:30:00Z',
+                'source': 'manual',
+                'registered': false
+              },
+            ],
             'clients': [
               {
                 'name': 'Jo L.',
@@ -108,7 +124,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Alice Mabiala'), findsOneWidget);
     expect(find.text('Bob'), findsOneWidget);
-    // Par défaut : ce mois.
+    // Par défaut : ce mois. Entonnoir : installés, inscrits, abonnés.
+    String t(String k) =>
+        tester.widget<Text>(find.byKey(ValueKey(k))).data ?? '';
+    expect(t('funnel-installs'), '6');
+    expect(t('funnel-signups'), '4');
+    expect(t('funnel-subscribed'), '1');
+    expect(find.text('Installés 4 · Inscrits 3 · Abonnés 1'), findsOneWidget);
     expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('signups-count-a1')))
@@ -131,9 +153,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Jo L.'), findsOneWidget);
     expect(find.text('Ann M.'), findsNothing);
+    // Installés pas encore inscrits : seulement ceux du jour.
+    expect(find.byKey(const ValueKey('pending-install')), findsOneWidget);
+    expect(find.textContaining('via le lien (Google Play)'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('signups-period-all')));
     await tester.pumpAndSettle();
     expect(find.text('Prev P.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pending-install')), findsNWidgets(2));
+    expect(find.textContaining('code saisi'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

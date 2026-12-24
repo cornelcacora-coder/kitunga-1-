@@ -235,16 +235,18 @@ async function signupsByAgent(db, now, {partnerUid = null} = {}) {
     week: periodOf({period: "week"}, now).start,
     month: periodOf({period: "month"}, now).start,
   };
-  const [agents, snap] = await Promise.all([
+  const [agents, snap, touchSnap] = await Promise.all([
     (partnerUid ? db.collection(COLLECTIONS.agents)
         .where("partner_uid", "==", partnerUid) :
       db.collection(COLLECTIONS.agents)).limit(300).get(),
     db.collection(COLLECTIONS.attributions).where("status", "==", "confirmed")
         .limit(MAX_SCAN).get(),
+    db.collection(COLLECTIONS.touches).limit(MAX_SCAN).get(),
   ]);
   const mine = new Set(agents.docs.map((d) => d.id));
   const byAgent = {};
   const daily = {};
+  const registered = new Set(); // installations devenues des inscriptions
   const local = (d) => new Date(d.getTime() + 60 * 60 * 1000)
       .toISOString().slice(0, 10);
   for (const d of snap.docs) {
@@ -252,29 +254,57 @@ async function signupsByAgent(db, now, {partnerUid = null} = {}) {
     const s = a.client_summary || {};
     const at = toDate(s.signed_up_at) || toDate(a.confirmed_at);
     if (!a.agent_uid || !at || !mine.has(a.agent_uid)) continue;
+    if (a.installation_id) registered.add(a.installation_id);
     (byAgent[a.agent_uid] = byAgent[a.agent_uid] || []).push({
       name: s.name || "Client", signedUpAt: at.toISOString(),
       subscribed: s.subscribed === true, source: a.source || null});
     const day = local(at);
     daily[day] = (daily[day] || 0) + 1;
   }
+  // Installations : premier lancement de l'app avec le lien ou le code du
+  // commercial (anonyme). Celles qui ont abouti à une inscription sont dans
+  // « clients » ; les autres sont « installés, pas encore inscrits ».
+  const installsOf = {};
+  for (const d of touchSnap.docs) {
+    const t = d.data();
+    const at = toDate(t.touched_at_server) || toDate(t.touched_at);
+    if (!t.agent_uid || !at || !mine.has(t.agent_uid)) continue;
+    (installsOf[t.agent_uid] = installsOf[t.agent_uid] || []).push({
+      at: at.toISOString(), source: t.source || null,
+      registered: registered.has(d.id) || t.status === "confirmed"});
+  }
   const count = (list, from) => list.filter((c) =>
+    new Date(c.signedUpAt) >= from).length;
+  const countAt = (list, from) => list.filter((c) =>
+    new Date(c.at) >= from).length;
+  const subsIn = (list, from) => list.filter((c) => c.subscribed &&
     new Date(c.signedUpAt) >= from).length;
   const rows = agents.docs.map((d) => {
     const x = d.data();
     const clients = (byAgent[d.id] || []).sort((p, q) =>
       q.signedUpAt.localeCompare(p.signedUpAt));
+    const installs = (installsOf[d.id] || []).sort((p, q) =>
+      q.at.localeCompare(p.at));
     return {uid: d.id, agentCode: x.agent_code || "",
       displayName: x.display_name || "", status: x.status || "",
       counts: {today: count(clients, starts.today),
         week: count(clients, starts.week),
         month: count(clients, starts.month), total: clients.length},
-      clients: clients.slice(0, 300)};
+      installs: {today: countAt(installs, starts.today),
+        week: countAt(installs, starts.week),
+        month: countAt(installs, starts.month), total: installs.length},
+      subscribed: {today: subsIn(clients, starts.today),
+        week: subsIn(clients, starts.week),
+        month: subsIn(clients, starts.month),
+        total: clients.filter((c) => c.subscribed).length},
+      clients: clients.slice(0, 300),
+      pending: installs.filter((i) => !i.registered).slice(0, 300)};
   });
   rows.sort((a, b) => b.counts.month - a.counts.month ||
     b.counts.total - a.counts.total ||
     a.displayName.localeCompare(b.displayName));
   const sum = (k) => rows.reduce((t, r) => t + r.counts[k], 0);
+  const sumOf = (g, k) => rows.reduce((t, r) => t + r[g][k], 0);
   // 14 derniers jours (jour local de Brazzaville), du plus récent au plus ancien.
   const days = [];
   for (let i = 0; i < 14; i++) {
@@ -286,6 +316,12 @@ async function signupsByAgent(db, now, {partnerUid = null} = {}) {
       month: iso(starts.month)},
     totals: {today: sum("today"), week: sum("week"), month: sum("month"),
       total: sum("total")},
+    installTotals: {today: sumOf("installs", "today"),
+      week: sumOf("installs", "week"), month: sumOf("installs", "month"),
+      total: sumOf("installs", "total")},
+    subscribedTotals: {today: sumOf("subscribed", "today"),
+      week: sumOf("subscribed", "week"), month: sumOf("subscribed", "month"),
+      total: sumOf("subscribed", "total")},
     agents: rows, days,
     truncated: snap.size >= MAX_SCAN,
   };

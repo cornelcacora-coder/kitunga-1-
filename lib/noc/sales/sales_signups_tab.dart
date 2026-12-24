@@ -76,11 +76,12 @@ class _SalesSignupsTabState extends State<SalesSignupsTab> {
 
 /// Clients de la période choisie (null = tous).
 List<Map<String, dynamic>> signupsInPeriod(
-    List<Map<String, dynamic>> clients, DateTime? from) {
+    List<Map<String, dynamic>> clients, DateTime? from,
+    {String key = 'signedUpAt'}) {
   if (from == null) return clients;
   return [
     for (final c in clients)
-      if ((DateTime.tryParse('${c['signedUpAt']}') ?? DateTime(1970))
+      if ((DateTime.tryParse('${c[key]}') ?? DateTime(1970))
           .isAfter(from.subtract(const Duration(milliseconds: 1))))
         c,
   ];
@@ -101,9 +102,42 @@ class _Content extends StatelessWidget {
     final from = period == 'all'
         ? null
         : DateTime.tryParse('${starts[period]}')?.toUtc();
+    final installs =
+        Map<String, dynamic>.from(data['installTotals'] as Map? ?? {});
+    final subs =
+        Map<String, dynamic>.from(data['subscribedTotals'] as Map? ?? {});
+    final pk = period == 'all' ? 'total' : period;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(_SalesSignupsTabState._labels[period]!, style: salesTitle(14.0)),
+        const SizedBox(height: 8.0),
+        Row(children: [
+          for (final e in [
+            ('installs', 'Installés', installs[pk]),
+            ('signups', 'Inscrits', totals[pk]),
+            ('subscribed', 'Abonnés', subs[pk]),
+          ]) ...[
+            Expanded(
+              child: SalesCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(e.$2, style: salesBody()),
+                    const SizedBox(height: 4.0),
+                    Text('${e.$3 ?? 0}',
+                        key: ValueKey('funnel-${e.$1}'),
+                        style: salesTitle(26.0)),
+                  ],
+                ),
+              ),
+            ),
+            if (e.$1 != 'subscribed') const SizedBox(width: 10.0),
+          ],
+        ]),
+        const SizedBox(height: 12.0),
+        Text('Inscrits par période', style: salesTitle(14.0)),
+        const SizedBox(height: 8.0),
         Row(children: [
           for (final k in const ['today', 'week', 'month']) ...[
             Expanded(
@@ -208,7 +242,11 @@ class _AgentSignups extends StatelessWidget {
   Widget build(BuildContext context) {
     final counts = Map<String, dynamic>.from(agent['counts'] as Map? ?? {});
     final clients = signupsInPeriod(listOf(agent['clients']), from);
-    final inPeriod = period == 'all' ? counts['total'] : counts[period];
+    final pending = signupsInPeriod(listOf(agent['pending']), from, key: 'at');
+    final pk = period == 'all' ? 'total' : period;
+    final inPeriod = counts[pk];
+    final inst = Map<String, dynamic>.from(agent['installs'] as Map? ?? {});
+    final subs = Map<String, dynamic>.from(agent['subscribed'] as Map? ?? {});
     return SalesCard(
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -228,6 +266,11 @@ class _AgentSignups extends StatelessWidget {
                         'Sem. ${counts['week']} · Mois ${counts['month']} · '
                         'Total ${counts['total']}',
                         style: salesBody(size: 12.0)),
+                    Text(
+                        'Installés ${inst[pk] ?? 0} · Inscrits ${counts[pk] ?? 0} · '
+                        'Abonnés ${subs[pk] ?? 0}',
+                        key: ValueKey('funnel-${agent['uid']}'),
+                        style: salesBody(size: 12.0, color: kSalesRed)),
                   ],
                 ),
               ),
@@ -237,6 +280,7 @@ class _AgentSignups extends StatelessWidget {
             ],
           ),
           children: [
+            _Header('Inscrits (${clients.length})'),
             if (clients.isEmpty)
               Align(
                 alignment: Alignment.centerLeft,
@@ -265,9 +309,58 @@ class _AgentSignups extends StatelessWidget {
                       style: salesBody(size: 12.0)),
                 ]),
               ),
+            _Header('Installés, pas encore inscrits (${pending.length})'),
+            if (pending.isEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Text(
+                      'Aucune installation en attente sur cette période.',
+                      style: salesBody()),
+                ),
+              ),
+            for (final p in pending)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5.0),
+                child: Row(children: [
+                  Icon(Icons.download_done_rounded,
+                      size: 20.0, color: kSalesMuted),
+                  const SizedBox(width: 10.0),
+                  Expanded(
+                      child: Text('Application installée',
+                          key: const ValueKey('pending-install'),
+                          style: salesTitle(14.0))),
+                  Text(
+                      '${dateFr('${p['at']}', withTime: true)} · '
+                      '${_sourceLabel['${p['source']}'] ?? 'lien'}',
+                      style: salesBody(size: 12.0)),
+                ]),
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+const _sourceLabel = {
+  'install_referrer': 'via le lien (Google Play)',
+  'link': 'via le lien',
+  'manual': 'code saisi',
+};
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6.0, bottom: 4.0),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(text, style: salesTitle(13.0)),
+        ),
+      );
 }
