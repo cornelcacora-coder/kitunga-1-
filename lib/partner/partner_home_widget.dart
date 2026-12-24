@@ -4,6 +4,7 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import '/noc/sales/sales_common.dart';
+import '/noc/sales/sales_signups_tab.dart';
 
 /// Espace du partenaire (rôle Partner) : remplace l'accueil client.
 /// Il suit et gère SES commerciaux et SES livreurs, ceux qu'il a fournis à
@@ -62,7 +63,7 @@ class _PartnerHomeWidgetState extends State<PartnerHomeWidget> {
   Widget build(BuildContext context) {
     final name = currentUserDisplayName.trim();
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         backgroundColor: kSalesSurface,
         appBar: AppBar(
@@ -75,8 +76,7 @@ class _PartnerHomeWidgetState extends State<PartnerHomeWidget> {
               Text('Espace partenaire',
                   style: salesTitle(17.0).copyWith(color: Colors.white)),
               if (name.isNotEmpty)
-                Text(name,
-                    style: salesBody(color: Colors.white70, size: 12.0)),
+                Text(name, style: salesBody(color: Colors.white70, size: 12.0)),
             ],
           ),
           actions: [
@@ -95,6 +95,7 @@ class _PartnerHomeWidgetState extends State<PartnerHomeWidget> {
             unselectedLabelColor: Colors.white70,
             tabs: [
               Tab(icon: Icon(Icons.badge_outlined), text: 'Commerciaux'),
+              Tab(icon: Icon(Icons.group_add_outlined), text: 'Inscriptions'),
               Tab(icon: Icon(Icons.two_wheeler_rounded), text: 'Livreurs'),
             ],
           ),
@@ -137,6 +138,7 @@ class _PartnerHomeWidgetState extends State<PartnerHomeWidget> {
                   card: (m) => _AgentCard(
                       agent: m, onStatus: (s) => _setStatus('agent', m, s)),
                 ),
+                const SalesSignupsTab(forPartner: true),
                 _MemberList(
                   empty: const SalesEmpty(
                     icon: Icons.two_wheeler_rounded,
@@ -212,8 +214,7 @@ class _Stat extends StatelessWidget {
             Text(value, style: salesTitle(15.0)),
             const SizedBox(height: 2.0),
             Text(label,
-                textAlign: TextAlign.center,
-                style: salesBody(size: 11.0)),
+                textAlign: TextAlign.center, style: salesBody(size: 11.0)),
           ],
         ),
       );
@@ -302,8 +303,8 @@ class _AgentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = Map<String, dynamic>.from((agent['commissions'] as Map?) ??
-        const {});
+    final money =
+        Map<String, dynamic>.from((agent['commissions'] as Map?) ?? const {});
     final waiting = ((money['pending'] as num?) ?? 0) +
         ((money['approved'] as num?) ?? 0) +
         ((money['reserved'] as num?) ?? 0);

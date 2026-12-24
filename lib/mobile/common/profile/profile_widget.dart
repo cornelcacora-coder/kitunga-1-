@@ -368,7 +368,7 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Créez votre compte Kitunga',
+                            'Créez votre compte Kitunga (facultatif)',
                             style: GoogleFonts.poppins(
                               color: theme.primaryText,
                               fontSize: 17.0,
@@ -377,7 +377,7 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                           ),
                           SizedBox(height: 4.0),
                           Text(
-                            'Pour commander, suivre vos livraisons et retrouver l\'historique de vos achats.',
+                            'Vous pouvez commander sans compte (abonnement requis). Un compte vous permet de retrouver vos achats et votre abonnement sur tous vos appareils.',
                             style: GoogleFonts.poppins(
                                 color: theme.secondaryText,
                                 fontSize: 13.5,

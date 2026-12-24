@@ -207,10 +207,17 @@ test("remboursement : paiement non confirmé par MTN refusé", async () => {
   await assertNotRefunded(orderRef, /non confirmé/);
 });
 
-test("visiteur : ne peut pas commander", async () => {
+test("visiteur sans abonnement : ne peut pas commander", async () => {
   await seed("Taille : Normal", 1);
-  await db.doc("User/buyer").update({role: "Guest"});
+  await db.doc("User/buyer").update({role: "Guest", subscribe_close_at: null});
   await assert.rejects(start, /abonnement Kitunga actif/);
+});
+
+test("visiteur abonné : commande sans compte", async () => {
+  await seed("Taille : Normal", 1);
+  // « buyer » est abonné ; en visiteur il garde le droit de commander.
+  await db.doc("User/buyer").update({role: "Guest"});
+  await assert.doesNotReject(start);
 });
 
 test("commercial ou rôle inconnu : pas de commande sans abonnement", async () => {

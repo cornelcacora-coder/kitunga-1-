@@ -199,8 +199,12 @@ async function requirePartner(db, uid) {
 }
 
 /** Commerciaux et livreurs du partenaire, avec leur activité. */
-async function partnerTeam({db, uid}) {
+async function partnerTeam({db, uid, data = {}, clock = () => new Date()}) {
   const partnerUid = await requirePartner(db, uid);
+  // Inscriptions de SES commerciaux, par jour, semaine et mois.
+  if (data && data.view === "signups") {
+    return require("./admin_query").signupsByAgent(db, clock(), {partnerUid});
+  }
   const [agentDocs, delivererDocs] = await Promise.all([
     db.collection(COLLECTIONS.agents).where("partner_uid", "==", partnerUid)
         .limit(200).get(),

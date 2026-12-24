@@ -223,6 +223,74 @@ async function auditList(db) {
  * Lecture seule : ouverte à l'administrateur et au partenaire de suivi.
  * Le partenaire ne voit pas les coordonnées de paiement des commerciaux.
  */
+/**
+ * Inscriptions par commercial : combien de clients chaque commercial a fait
+ * inscrire aujourd'hui, cette semaine, ce mois, et lesquels. Seules les
+ * attributions confirmées comptent. Prénom et initiale seulement : ni
+ * téléphone ni email.
+ */
+async function signupsByAgent(db, now, {partnerUid = null} = {}) {
+  const starts = {
+    today: periodOf({period: "today"}, now).start,
+    week: periodOf({period: "week"}, now).start,
+    month: periodOf({period: "month"}, now).start,
+  };
+  const [agents, snap] = await Promise.all([
+    (partnerUid ? db.collection(COLLECTIONS.agents)
+        .where("partner_uid", "==", partnerUid) :
+      db.collection(COLLECTIONS.agents)).limit(300).get(),
+    db.collection(COLLECTIONS.attributions).where("status", "==", "confirmed")
+        .limit(MAX_SCAN).get(),
+  ]);
+  const mine = new Set(agents.docs.map((d) => d.id));
+  const byAgent = {};
+  const daily = {};
+  const local = (d) => new Date(d.getTime() + 60 * 60 * 1000)
+      .toISOString().slice(0, 10);
+  for (const d of snap.docs) {
+    const a = d.data();
+    const s = a.client_summary || {};
+    const at = toDate(s.signed_up_at) || toDate(a.confirmed_at);
+    if (!a.agent_uid || !at || !mine.has(a.agent_uid)) continue;
+    (byAgent[a.agent_uid] = byAgent[a.agent_uid] || []).push({
+      name: s.name || "Client", signedUpAt: at.toISOString(),
+      subscribed: s.subscribed === true, source: a.source || null});
+    const day = local(at);
+    daily[day] = (daily[day] || 0) + 1;
+  }
+  const count = (list, from) => list.filter((c) =>
+    new Date(c.signedUpAt) >= from).length;
+  const rows = agents.docs.map((d) => {
+    const x = d.data();
+    const clients = (byAgent[d.id] || []).sort((p, q) =>
+      q.signedUpAt.localeCompare(p.signedUpAt));
+    return {uid: d.id, agentCode: x.agent_code || "",
+      displayName: x.display_name || "", status: x.status || "",
+      counts: {today: count(clients, starts.today),
+        week: count(clients, starts.week),
+        month: count(clients, starts.month), total: clients.length},
+      clients: clients.slice(0, 300)};
+  });
+  rows.sort((a, b) => b.counts.month - a.counts.month ||
+    b.counts.total - a.counts.total ||
+    a.displayName.localeCompare(b.displayName));
+  const sum = (k) => rows.reduce((t, r) => t + r.counts[k], 0);
+  // 14 derniers jours (jour local de Brazzaville), du plus récent au plus ancien.
+  const days = [];
+  for (let i = 0; i < 14; i++) {
+    const key = local(new Date(now.getTime() - i * DAY));
+    days.push({day: key, count: daily[key] || 0});
+  }
+  return {
+    starts: {today: iso(starts.today), week: iso(starts.week),
+      month: iso(starts.month)},
+    totals: {today: sum("today"), week: sum("week"), month: sum("month"),
+      total: sum("total")},
+    agents: rows, days,
+    truncated: snap.size >= MAX_SCAN,
+  };
+}
+
 async function salesAdminQuery({db, uid, data, clock = () => new Date()}) {
   const {role} = await requireAdminOrPartner(db, uid);
   const mask = role !== "Admin";
@@ -241,9 +309,10 @@ async function salesAdminQuery({db, uid, data, clock = () => new Date()}) {
     case "commissions": return {commissions: await commissionsList(db, filters)};
     case "payouts": return {payouts: await payoutsList(db, filters, {mask})};
     case "audit": return {audit: await auditList(db)};
+    case "signups": return signupsByAgent(db, clock());
     default:
       throw new AcquisitionError("invalid-argument", "Vue inconnue.");
   }
 }
 
-module.exports = {salesAdminQuery, periodOf, countEvents, iso};
+module.exports = {salesAdminQuery, signupsByAgent, periodOf, countEvents, iso};

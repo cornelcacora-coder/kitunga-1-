@@ -28,14 +28,15 @@ function toDate(v) {
 const ROLES_WITHOUT_SUBSCRIPTION = ["Seller", "Deliver", "Admin"];
 
 /**
- * Droit de commander : les rôles listés ci-dessus, ou un client (rôle User)
- * abonné. Tout autre rôle (Guest, Commercial, rôle inconnu) est refusé.
+ * Droit de commander : les rôles listés ci-dessus, ou un client abonné : rôle
+ * User, ou Guest (visiteur qui commande sans créer de compte mais paie
+ * l'abonnement). Tout autre rôle (Commercial, rôle inconnu) est refusé.
  */
 function subscriptionActive(user, now = new Date()) {
   if (!user || !user.exists) return false;
   const role = user.get("role") || "User";
   if (ROLES_WITHOUT_SUBSCRIPTION.includes(role)) return true;
-  if (role !== "User") return false;
+  if (role !== "User" && role !== "Guest") return false;
   const until = toDate(user.get("subscribe_close_at"));
   return until != null && until > now;
 }
@@ -156,7 +157,8 @@ async function mySubscription({db, uid, now = new Date()}) {
         toDate(p.subscription_until).toISOString() : null};
   }).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 20);
   return {
-    required: !ROLES_WITHOUT_SUBSCRIPTION.includes(role) && role === "User",
+    required: !ROLES_WITHOUT_SUBSCRIPTION.includes(role) &&
+      (role === "User" || role === "Guest"),
     active,
     until: until ? until.toISOString() : null,
     daysLeft: active ? Math.ceil((until - now) / DAY) : 0,

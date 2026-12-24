@@ -9,6 +9,7 @@ import 'sales_campaigns_tab.dart';
 import 'sales_common.dart';
 import 'sales_money_tabs.dart';
 import 'sales_partners_tab.dart';
+import 'sales_signups_tab.dart';
 
 /// Module commercial : interface d'administration (adresse /commercial).
 class SalesAdminWidget extends StatelessWidget {
@@ -20,6 +21,7 @@ class SalesAdminWidget extends StatelessWidget {
   static const _tabs = [
     (Icons.insights_rounded, 'Vue d\'ensemble'),
     (Icons.badge_outlined, 'Commerciaux'),
+    (Icons.group_add_outlined, 'Inscriptions'),
     (Icons.campaign_outlined, 'Campagnes'),
     (Icons.payments_outlined, 'Commissions'),
     (Icons.account_balance_wallet_outlined, 'Versements'),
@@ -48,6 +50,7 @@ class SalesAdminWidget extends StatelessWidget {
         children: [
           const _OverviewTab(),
           const SalesAgentsTab(),
+          const SalesSignupsTab(),
           const SalesCampaignsTab(),
           const SalesCommissionsTab(),
           const SalesPayoutsTab(),
@@ -71,6 +74,7 @@ class PartnersAdminWidget extends StatelessWidget {
   static const _tabs = [
     (Icons.handshake_outlined, 'Comptes partenaires'),
     (Icons.badge_outlined, 'Commerciaux'),
+    (Icons.group_add_outlined, 'Inscriptions'),
     (Icons.insights_rounded, 'Activité des commerciaux'),
     (Icons.payments_outlined, 'Commissions'),
     (Icons.account_balance_wallet_outlined, 'Versements'),
@@ -89,6 +93,7 @@ class PartnersAdminWidget extends StatelessWidget {
         children: const [
           SalesPartnersTab(),
           SalesAgentsTab(),
+          SalesSignupsTab(),
           _OverviewTab(),
           SalesCommissionsTab(),
           SalesPayoutsTab(),
@@ -124,7 +129,8 @@ class SalesPage extends StatelessWidget {
     );
     return onRefresh == null
         ? list
-        : RefreshIndicator(color: kSalesRed, onRefresh: onRefresh!, child: list);
+        : RefreshIndicator(
+            color: kSalesRed, onRefresh: onRefresh!, child: list);
   }
 }
 
@@ -194,7 +200,8 @@ class _OverviewTabState extends State<_OverviewTab> {
               ('custom', 'Période…'),
             ])
               ChoiceChip(
-                label: Text(p.$1 == 'custom' && _custom != null &&
+                label: Text(p.$1 == 'custom' &&
+                        _custom != null &&
                         _period == 'custom'
                     ? '${DateFormat('d MMM', 'fr').format(_custom!.start)} – '
                         '${DateFormat('d MMM', 'fr').format(_custom!.end)}'
@@ -213,14 +220,18 @@ class _OverviewTabState extends State<_OverviewTab> {
                   runSpacing: 8.0,
                   children: [
                     _filter<String?>('Toutes les campagnes', _campaignId, [
-                      for (final c in campaigns) (c['id'] as String, c['name'] as String),
+                      for (final c in campaigns)
+                        (c['id'] as String, c['name'] as String),
                     ], (v) {
                       _campaignId = v;
                       _reload();
                     }),
                     _filter<String?>('Tous les commerciaux', _agentUid, [
                       for (final a in agents)
-                        (a['uid'] as String, '${a['agentCode']} · ${a['displayName']}'),
+                        (
+                          a['uid'] as String,
+                          '${a['agentCode']} · ${a['displayName']}'
+                        ),
                     ], (v) {
                       _agentUid = v;
                       _reload();
@@ -240,20 +251,30 @@ class _OverviewTabState extends State<_OverviewTab> {
             final conv = Map<String, dynamic>.from(s['conversion'] as Map);
             String pct(dynamic v) => v == null ? '—' : '$v %';
             final tiles = [
-              _Kpi('Campagnes actives', '${s['activeCampaigns']}', Icons.campaign_rounded),
-              _Kpi('Commerciaux actifs', '${s['activeAgents']}', Icons.badge_rounded),
+              _Kpi('Campagnes actives', '${s['activeCampaigns']}',
+                  Icons.campaign_rounded),
+              _Kpi('Commerciaux actifs', '${s['activeAgents']}',
+                  Icons.badge_rounded),
               _Kpi('Clics', '${s['clicks']}', Icons.ads_click_rounded),
-              _Kpi('Activations vérifiées', '${s['activations']}', Icons.verified_rounded),
-              _Kpi('Inscriptions', '${s['signups']}', Icons.person_add_alt_1_rounded),
-              _Kpi('Abonnements payés', '${s['subscriptions']}', Icons.workspace_premium_rounded),
+              _Kpi('Activations vérifiées', '${s['activations']}',
+                  Icons.verified_rounded),
+              _Kpi('Inscriptions', '${s['signups']}',
+                  Icons.person_add_alt_1_rounded),
+              _Kpi('Abonnements payés', '${s['subscriptions']}',
+                  Icons.workspace_premium_rounded),
               _Kpi('Conversion clic → inscription', pct(conv['signupPerClick']),
                   Icons.trending_up_rounded),
-              _Kpi('Conversion inscription → abonnement',
-                  pct(conv['subscriptionPerSignup']), Icons.trending_up_rounded),
-              _Kpi('Commissions générées', fcfa(c['generated']), Icons.receipt_long_rounded),
-              _Kpi('Commissions payées (total)', fcfa(c['paid']), Icons.paid_rounded),
+              _Kpi(
+                  'Conversion inscription → abonnement',
+                  pct(conv['subscriptionPerSignup']),
+                  Icons.trending_up_rounded),
+              _Kpi('Commissions générées', fcfa(c['generated']),
+                  Icons.receipt_long_rounded),
+              _Kpi('Commissions payées (total)', fcfa(c['paid']),
+                  Icons.paid_rounded),
               _Kpi('Reste à payer', fcfa(c['due']),
-                  Icons.account_balance_wallet_rounded, highlight: true),
+                  Icons.account_balance_wallet_rounded,
+                  highlight: true),
               _Kpi('En attente de validation', fcfa(c['pending']),
                   Icons.hourglass_top_rounded),
             ];
@@ -276,7 +297,9 @@ class _OverviewTabState extends State<_OverviewTab> {
                   return Wrap(
                     spacing: 12.0,
                     runSpacing: 12.0,
-                    children: [for (final t in tiles) SizedBox(width: w, child: t)],
+                    children: [
+                      for (final t in tiles) SizedBox(width: w, child: t)
+                    ],
                   );
                 }),
                 if (c['truncated'] == true) ...[
@@ -410,8 +433,8 @@ class _AuditTabState extends State<_AuditTab> {
   @override
   Widget build(BuildContext context) {
     void reload() => setState(() {
-        _future = salesQuery('audit');
-      });
+          _future = salesQuery('audit');
+        });
     return SalesPage(
       onRefresh: () async => reload(),
       children: [
@@ -424,7 +447,8 @@ class _AuditTabState extends State<_AuditTab> {
             final items = listOf(data['audit']);
             if (items.isEmpty) {
               return const SalesEmpty(
-                  icon: Icons.history_rounded, title: 'Aucune action pour l\'instant');
+                  icon: Icons.history_rounded,
+                  title: 'Aucune action pour l\'instant');
             }
             return SalesCard(
               child: Column(
@@ -438,8 +462,7 @@ class _AuditTabState extends State<_AuditTab> {
                               ? Icons.smart_toy_outlined
                               : Icons.person_outline_rounded,
                           color: kSalesMuted),
-                      title: Text(
-                          _auditLabels[a['action']] ?? '${a['action']}',
+                      title: Text(_auditLabels[a['action']] ?? '${a['action']}',
                           style: salesBody(color: kSalesInk, size: 14.0)),
                       subtitle: Text(
                           '${a['actorRole'] == 'system' ? 'Automatique' : a['actorRole']}'
@@ -447,7 +470,8 @@ class _AuditTabState extends State<_AuditTab> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: salesBody(size: 12.0)),
-                      trailing: Text(dateFr(a['createdAt'] as String?, withTime: true),
+                      trailing: Text(
+                          dateFr(a['createdAt'] as String?, withTime: true),
                           style: salesBody(size: 12.0)),
                     ),
                 ],

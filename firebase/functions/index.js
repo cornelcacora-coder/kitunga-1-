@@ -177,7 +177,7 @@ exports.kitungaAssignToPartner = acquisitionCallable((data, uid) =>
   salesPartners.assignToPartner({db: admin.firestore(), uid, data}));
 /** Espace du partenaire : son équipe, suspension / réactivation. */
 exports.kitungaPartnerTeam = acquisitionCallable((data, uid) =>
-  salesPartners.partnerTeam({db: admin.firestore(), uid}));
+  salesPartners.partnerTeam({db: admin.firestore(), uid, data}));
 exports.kitungaPartnerSetMemberStatus = acquisitionCallable((data, uid) =>
   salesPartners.partnerSetMemberStatus({db: admin.firestore(),
     auth: admin.auth(), uid, data}));
