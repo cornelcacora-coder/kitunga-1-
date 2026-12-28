@@ -15,6 +15,23 @@ workflows:
       vars:
         APP_STORE_APPLE_ID: 6837400352
     scripts:
+      # Le profil enregistré dans Codemagic date d'avant l'activation des
+      # notifications (Push Notifications). On demande à Apple un profil à
+      # jour ; s'il n'est pas disponible, on garde le profil enregistré.
+      - name: Refresh App Store profile (Push Notifications)
+        script: |
+          PROFILES="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p /tmp/old_profiles "$PROFILES"
+          cp "$PROFILES"/*.mobileprovision /tmp/old_profiles/ 2>/dev/null || true
+          rm -f "$PROFILES"/*.mobileprovision
+          if app-store-connect fetch-signing-files "com.ntemoconsulting.kitunga" \
+              --type IOS_APP_STORE --create; then
+            echo "Profil App Store récupéré chez Apple."
+          else
+            echo "Profil Apple indisponible : profil enregistré conservé."
+            cp /tmp/old_profiles/*.mobileprovision "$PROFILES"/ 2>/dev/null || true
+          fi
+          ls -l "$PROFILES"
       - name: Set up code signing
         script: xcode-project use-profiles
       - name: Get Flutter packages
