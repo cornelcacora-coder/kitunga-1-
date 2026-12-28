@@ -24,13 +24,24 @@ workflows:
           mkdir -p /tmp/old_profiles "$PROFILES"
           cp "$PROFILES"/*.mobileprovision /tmp/old_profiles/ 2>/dev/null || true
           rm -f "$PROFILES"/*.mobileprovision
+          # L'outil exige la clé privée du certificat de distribution : on
+          # l'extrait du certificat (.p12) déjà chargé par Codemagic.
+          CERT=$(ls "$HOME"/Library/MobileDevice/Certificates/*.p12 | head -1)
+          KEY=/tmp/distribution_key.pem
+          openssl pkcs12 -in "$CERT" -nocerts -nodes \
+              -passin "pass:${CM_CERTIFICATE_PASSWORD}" -out "$KEY" 2>/dev/null ||
+          openssl pkcs12 -legacy -in "$CERT" -nocerts -nodes \
+              -passin "pass:${CM_CERTIFICATE_PASSWORD}" -out "$KEY" ||
+          echo "Clé privée du certificat introuvable."
           if app-store-connect fetch-signing-files "com.ntemoconsulting.kitunga" \
-              --type IOS_APP_STORE --create; then
+              --type IOS_APP_STORE --create \
+              --certificate-key "@file:$KEY"; then
             echo "Profil App Store récupéré chez Apple."
           else
             echo "Profil Apple indisponible : profil enregistré conservé."
             cp /tmp/old_profiles/*.mobileprovision "$PROFILES"/ 2>/dev/null || true
           fi
+          rm -f "$KEY"
           ls -l "$PROFILES"
       - name: Set up code signing
         script: xcode-project use-profiles
