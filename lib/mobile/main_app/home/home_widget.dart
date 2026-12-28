@@ -184,36 +184,6 @@ class _HomeWidgetState extends State<HomeWidget> with TickerProviderStateMixin {
                             'Deliver') {
                           // Accueil du livreur : outil de travail de la journée.
                           return const KitungaDelivererHome();
-                        } else if (valueOrDefault(
-                                currentUserDocument?.role, '') ==
-                            'Admin') {
-                          // L'administrateur voit l'accueil client (comme sur le
-                          // site) et accède à l'administration par un bouton.
-                          return Stack(
-                            children: [
-                              BuyerHomeView(
-                                sellers: homeUserRecordList,
-                                onOpenDrawer: () =>
-                                    scaffoldKey.currentState?.openDrawer(),
-                              ),
-                              Positioned(
-                                right: 16.0,
-                                bottom: 16.0,
-                                child: FloatingActionButton.extended(
-                                  key: const ValueKey('admin-shortcut'),
-                                  heroTag: 'admin-shortcut',
-                                  backgroundColor:
-                                      FlutterFlowTheme.of(context).primary,
-                                  foregroundColor: Colors.white,
-                                  onPressed: () => context.pushNamed(
-                                      AdminDashboardWidget.routeName),
-                                  icon: const Icon(
-                                      Icons.admin_panel_settings_rounded),
-                                  label: const Text('Administration'),
-                                ),
-                              ),
-                            ],
-                          );
                         } else {
                           return BuyerHomeView(
                             sellers: homeUserRecordList,
