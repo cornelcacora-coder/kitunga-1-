@@ -136,14 +136,9 @@ class _AdminLoginWidgetState extends State<AdminLoginWidget> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_red, _deepRed],
-          ),
-        ),
+      backgroundColor: Colors.white,
+      body: ColoredBox(
+        color: Colors.white,
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, screen) => SingleChildScrollView(
@@ -172,11 +167,12 @@ class _AdminLoginWidgetState extends State<AdminLoginWidget> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22.0),
+        border: Border.all(color: const Color(0x14000000)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x55000000),
-            blurRadius: 40.0,
-            offset: Offset(0.0, 18.0),
+            color: Color(0x1F000000),
+            blurRadius: 32.0,
+            offset: Offset(0.0, 12.0),
           ),
         ],
       ),
