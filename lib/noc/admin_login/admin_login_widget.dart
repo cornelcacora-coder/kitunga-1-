@@ -1,5 +1,8 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:firebase_auth/firebase_auth.dart'
+    show FirebaseAuth, Persistence;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -34,6 +37,23 @@ class _AdminLoginWidgetState extends State<AdminLoginWidget> {
   bool _loading = false;
 
   @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) _forgetPreviousSession();
+  }
+
+  /// Sur le web, l'administration demande toujours le mot de passe : une
+  /// session déjà ouverte est fermée à l'arrivée sur /admin.
+  Future<void> _forgetPreviousSession() async {
+    try {
+      final previous = await FirebaseAuth.instance.authStateChanges().first;
+      if (previous == null || !mounted) return;
+      GoRouter.of(context).prepareAuthEvent();
+      await authManager.signOut();
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
     _email.dispose();
     _password.dispose();
@@ -57,6 +77,11 @@ class _AdminLoginWidgetState extends State<AdminLoginWidget> {
     if (_loading || !_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
+      // Session limitée à l'onglet : fermer le navigateur déconnecte.
+      if (kIsWeb) {
+        await FirebaseAuth.instance.setPersistence(Persistence.SESSION);
+      }
+      if (!mounted) return;
       GoRouter.of(context).prepareAuthEvent();
       final user = await authManager.signInWithEmail(
         context,
