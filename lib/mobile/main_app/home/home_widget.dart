@@ -19,7 +19,8 @@ import 'dart:math';
 import 'dart:ui';
 import '/index.dart';
 import '/backend/kitunga_categories.dart' show kitungaShopIsActive;
-import '/mobile/deliverer/kitunga_deliverer_home.dart' show KitungaDelivererHome;
+import '/mobile/deliverer/kitunga_deliverer_home.dart'
+    show KitungaDelivererHome;
 import '/mobile/seller/kitunga_seller_home.dart' show KitungaSellerHome;
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -160,121 +161,72 @@ class _HomeWidgetState extends State<HomeWidget> with TickerProviderStateMixin {
             appBar: null,
             body: KitungaScaffoldBackground(
               child: SafeArea(
-              top: false,
-              child: Stack(
-                alignment: AlignmentDirectional(1.0, 1.0),
-                children: [
-                  Builder(
-                    builder: (context) {
-                      if (valueOrDefault(currentUserDocument?.role, '') ==
-                          'User') {
-                        return BuyerHomeView(
-                          sellers: homeUserRecordList,
-                          onOpenDrawer: () =>
-                              scaffoldKey.currentState?.openDrawer(),
-                        );
-                      } else if (valueOrDefault(
-                              currentUserDocument?.role, '') ==
-                          'Seller') {
-                        // Accueil du vendeur : centre de pilotage du commerce.
-                        return const KitungaSellerHome();
-                      } else if (valueOrDefault(
-                              currentUserDocument?.role, '') ==
-                          'Deliver') {
-                        // Accueil du livreur : outil de travail de la journée.
-                        return const KitungaDelivererHome();
-                      } else if (valueOrDefault(
-                              currentUserDocument?.role, '') ==
-                          'Admin') {
-                        return Column(
-                          mainAxisSize: MainAxisSize.max,
-                          children: [
-                            KitungaLogo(size: 150.0),
-                            Align(
-                              alignment: AlignmentDirectional(0.0, 0.0),
-                              child: Container(
-                                width: 350.0,
-                                height: 200.0,
-                                decoration: BoxDecoration(
-                                  color: FlutterFlowTheme.of(context).accent3,
-                                  borderRadius: BorderRadius.circular(14.0),
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(24.0),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      FFButtonWidget(
-                                        onPressed: () async {
-                                          context.pushNamed(
-                                              AdminDashboardWidget.routeName);
-                                        },
-                                        text: 'Démarrer',
-                                        options: FFButtonOptions(
-                                          width: double.infinity,
-                                          height: 40.0,
-                                          padding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  16.0, 0.0, 16.0, 0.0),
-                                          iconPadding:
-                                              EdgeInsetsDirectional.fromSTEB(
-                                                  0.0, 0.0, 0.0, 0.0),
-                                          color: FlutterFlowTheme.of(context)
-                                              .primary,
-                                          textStyle: FlutterFlowTheme.of(
-                                                  context)
-                                              .titleSmall
-                                              .override(
-                                                font: GoogleFonts.poppins(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
-                                                color: Colors.white,
-                                                letterSpacing: 0.0,
-                                                fontWeight:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleSmall
-                                                        .fontWeight,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleSmall
-                                                        .fontStyle,
-                                              ),
-                                          elevation: 0.0,
-                                          borderRadius:
-                                              BorderRadius.circular(8.0),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                top: false,
+                child: Stack(
+                  alignment: AlignmentDirectional(1.0, 1.0),
+                  children: [
+                    Builder(
+                      builder: (context) {
+                        if (valueOrDefault(currentUserDocument?.role, '') ==
+                            'User') {
+                          return BuyerHomeView(
+                            sellers: homeUserRecordList,
+                            onOpenDrawer: () =>
+                                scaffoldKey.currentState?.openDrawer(),
+                          );
+                        } else if (valueOrDefault(
+                                currentUserDocument?.role, '') ==
+                            'Seller') {
+                          // Accueil du vendeur : centre de pilotage du commerce.
+                          return const KitungaSellerHome();
+                        } else if (valueOrDefault(
+                                currentUserDocument?.role, '') ==
+                            'Deliver') {
+                          // Accueil du livreur : outil de travail de la journée.
+                          return const KitungaDelivererHome();
+                        } else if (valueOrDefault(
+                                currentUserDocument?.role, '') ==
+                            'Admin') {
+                          // L'administrateur voit l'accueil client (comme sur le
+                          // site) et accède à l'administration par un bouton.
+                          return Stack(
+                            children: [
+                              BuyerHomeView(
+                                sellers: homeUserRecordList,
+                                onOpenDrawer: () =>
+                                    scaffoldKey.currentState?.openDrawer(),
+                              ),
+                              Positioned(
+                                right: 16.0,
+                                bottom: 16.0,
+                                child: FloatingActionButton.extended(
+                                  key: const ValueKey('admin-shortcut'),
+                                  heroTag: 'admin-shortcut',
+                                  backgroundColor:
+                                      FlutterFlowTheme.of(context).primary,
+                                  foregroundColor: Colors.white,
+                                  onPressed: () => context.pushNamed(
+                                      AdminDashboardWidget.routeName),
+                                  icon: const Icon(
+                                      Icons.admin_panel_settings_rounded),
+                                  label: const Text('Administration'),
                                 ),
                               ),
-                            ),
-                          ].divide(SizedBox(height: 10.0)),
-                        );
-                      } else {
-                        return BuyerHomeView(
-                          sellers: homeUserRecordList,
-                          onOpenDrawer: () =>
-                              scaffoldKey.currentState?.openDrawer(),
-                        );
-                      }
-                    },
-                  ),
-                  // Vendeur : « Ajouter un produit » est dans son accueil.
-
-                ],
+                            ],
+                          );
+                        } else {
+                          return BuyerHomeView(
+                            sellers: homeUserRecordList,
+                            onOpenDrawer: () =>
+                                scaffoldKey.currentState?.openDrawer(),
+                          );
+                        }
+                      },
+                    ),
+                    // Vendeur : « Ajouter un produit » est dans son accueil.
+                  ],
+                ),
               ),
-            ),
             ),
           ),
         );
