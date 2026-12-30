@@ -407,7 +407,8 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
     final topInset = MediaQuery.of(context).padding.top;
     final nameParts = currentUserDisplayName.trim().split(' ');
     final firstName = nameParts.first.trim();
-    final displayName = firstName.isNotEmpty ? firstName : 'OKOMBI';
+    // Visiteur (compte invité) ou compte sans prénom : pas de faux prénom.
+    final displayName = firstName.isNotEmpty ? firstName : 'Visiteur';
 
     double offset() => _scroll.hasClients ? _scroll.offset : 0.0;
     return Stack(
@@ -469,7 +470,7 @@ class _BuyerHomeViewState extends State<BuyerHomeView> {
           controller: _scroll,
           padding: const EdgeInsets.only(bottom: 32.0),
           children: [
-            // 2. Salutation ("Bonjour, OKOMBI 👋")
+            // 2. Salutation ("Bonjour, VISITEUR 👋" sans prénom)
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(20.0, 16.0, 20.0, 0.0),
               child: Column(
